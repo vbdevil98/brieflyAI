@@ -255,6 +255,8 @@ dialog::backdrop { background: rgb(20 15 5 / .45); -webkit-backdrop-filter: blur
 .cover .src, .cover .by b { color: #fff; position: relative; z-index: 1; }
 .cover.plain { background: linear-gradient(150deg, color-mix(in srgb, var(--hue) 82%, #000), #1d190e); }
 .lead { min-height: 520px; margin-top: 16px; }
+/* On a phone the photo keeps more of its width and melts into the headline, so nobody loses half a face */
+@media (max-width: 759px) { .cover-photo img { height: 66%; object-position: 50% 30%; -webkit-mask-image: linear-gradient(180deg, #000 64%, transparent); mask-image: linear-gradient(180deg, #000 64%, transparent); } .cover-photo::after { background: linear-gradient(180deg, rgb(24 20 10 / 0) 34%, rgb(24 20 10 / .82) 62%, rgb(24 20 10 / .96) 100%); } }
 @media (max-width: 759px) { .cover-gist { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } }
 @media (min-width: 760px) {
   .lead { min-height: 560px; border-radius: 32px; } .lead .cover-text { padding: 48px; max-width: 760px; }
@@ -419,7 +421,7 @@ dialog::backdrop { background: rgb(20 15 5 / .45); -webkit-backdrop-filter: blur
 .story-page { display: grid; grid-template-columns: minmax(0, 1fr); padding-bottom: 64px; }
 .story { min-width: 0; }
 .story-photo { position: relative; margin-inline: calc(-1 * var(--gutter)); overflow: clip; background: var(--wash); }
-.story-photo img { width: 100%; height: clamp(320px, 52svh, 520px); object-fit: cover; object-position: 50% 25%; filter: var(--photo); view-transition-name: story-photo; }
+.story-photo img { width: 100%; height: clamp(300px, 45svh, 480px); object-fit: cover; object-position: 50% 30%; filter: var(--photo); view-transition-name: story-photo; }
 .story-photo::after { content: ""; position: absolute; inset: 0 0 auto; height: 160px; background: linear-gradient(180deg, rgb(18 14 5 / .4), rgb(18 14 5 / 0)); pointer-events: none; }
 .story-photo figcaption { position: absolute; right: 16px; bottom: 40px; padding: 4px 8px; border-radius: 8px; background: rgb(22 18 8 / .5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; font-size: .75rem; line-height: 1rem; }
 .story-head { position: relative; padding-top: 32px; }
@@ -641,10 +643,10 @@ td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 .deck::-webkit-scrollbar { display: none; }
 .slide { position: relative; flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; justify-content: flex-end; isolation: isolate; background: linear-gradient(160deg, color-mix(in srgb, var(--hue, #0b665c) 55%, #14110a), #14110a 70%); }
 .slide-photo { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
-.slide-photo img { position: absolute; inset: 0 0 auto; width: 100%; height: 64%; object-fit: cover; object-position: 50% 25%; -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent); mask-image: linear-gradient(180deg, #000 62%, transparent); }
+.slide-photo img { position: absolute; inset: 0 0 auto; width: 100%; height: 54%; object-fit: cover; object-position: 50% 25%; -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent); mask-image: linear-gradient(180deg, #000 62%, transparent); }
 .slide-photo .slide-blur { inset: -10%; width: 120%; max-width: none; height: 120%; filter: blur(40px) brightness(.5) saturate(1.3); -webkit-mask-image: none; mask-image: none; }
-.slide-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(14 11 4 / 0) 28%, rgb(14 11 4 / .62) 58%, rgb(14 11 4 / .88) 100%); }
-.slide-text { padding: 50svh var(--gutter) calc(96px + env(safe-area-inset-bottom)); max-width: 680px; }
+.slide-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(14 11 4 / 0) 22%, rgb(14 11 4 / .66) 50%, rgb(14 11 4 / .88) 100%); }
+.slide-text { padding: 42svh var(--gutter) calc(96px + env(safe-area-inset-bottom)); max-width: 680px; }
 .no-photo .slide-text { padding-top: 128px; margin-block: auto; }
 .slide h2 { font-size: 2.25rem; line-height: 2.5rem; }
 .slide h2 a { text-decoration: none; }
@@ -695,7 +697,7 @@ td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 .band { padding: 64px 0; }
 .band.last { padding-bottom: 48px; text-align: center; } .band.last .cta { justify-content: center; } .band.last h2 { max-width: 680px; margin-inline: auto; }
 @media (min-width: 1000px) { .band { padding: 96px 0; } .band.last { padding-bottom: 32px; } }
-.covers { display: flex; gap: 12px; margin-inline: calc(-1 * var(--gutter)); padding: 8px var(--gutter) 48px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: none; overscroll-behavior-x: contain; }
+.covers { display: flex; gap: 12px; margin-inline: calc(-1 * var(--gutter)); padding: 8px var(--gutter) 64px; margin-bottom: -16px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: none; overscroll-behavior-x: contain; }
 .covers::-webkit-scrollbar { display: none; }
 .covers .cover { flex: 0 0 min(300px, 80%); height: 400px; scroll-snap-align: start; }
 @media (min-width: 1000px) { .covers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; overflow: visible; } .covers .cover { height: 420px; } .covers .cover:nth-child(1), .covers .cover:nth-child(6) { grid-column: span 2; } .covers .cover:nth-child(1) h3, .covers .cover:nth-child(6) h3 { font-size: 2.25rem; line-height: 2.5rem; } .covers .cover:nth-child(n + 7) { display: none; } }
