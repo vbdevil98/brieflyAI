@@ -625,6 +625,41 @@ def clean_text(value, max_length, allow_empty=False):
     return value, None
 
 
+# --- One address -------------------------------------------------------------
+# Readers should only ever see brieflyai.in, but Render also answers under a technical address of its
+# own (something.onrender.com). That one sends everybody on, for as long as the real address answers
+# with this version of the site. MAIN_ADDRESS=off turns it off.
+MAIN_ADDRESS = (os.environ.get('MAIN_ADDRESS') or 'brieflyai.in').strip().lower()
+MAIN_ADDRESS_CHECK_SECONDS = 300
+_main_address = {'works': False, 'next': 0.0}
+
+
+def check_main_address():
+    """Asked by the background worker, so nobody is ever sent to an address that is down."""
+    if MAIN_ADDRESS == 'off' or not os.environ.get('RENDER_EXTERNAL_URL') or time.time() < _main_address['next']:
+        return
+    _main_address['next'] = time.time() + MAIN_ADDRESS_CHECK_SECONDS
+    try:
+        answer = requests.get(f'https://{MAIN_ADDRESS}/healthz', timeout=10, allow_redirects=False,
+                              headers={'User-Agent': 'BrieflyAI checking its address'})
+        works = answer.status_code == 200 and answer.json().get('site') == 'BrieflyAI'
+    except (requests.RequestException, ValueError, AttributeError):
+        works = False
+    if works != _main_address['works']:
+        app.logger.info(f"{MAIN_ADDRESS} {'answers: sending visitors of the technical address there' if works else 'does not answer: serving them here'}.")
+    _main_address['works'] = works
+
+
+@app.before_request
+def send_to_main_address():
+    if (_main_address['works'] and request.method in ('GET', 'HEAD') and request.path != '/healthz'
+            and request.host.split(':')[0].endswith('.onrender.com')):
+        # Not a permanent redirect: browsers remember those, also when the real address is down.
+        answer = redirect(f"https://{MAIN_ADDRESS}{request.full_path.rstrip('?')}", code=302)
+        answer.headers['Cache-Control'] = 'no-store'
+        return answer
+
+
 # --- Security headers -------------------------------------------------------
 @app.after_request
 def set_security_headers(response):
@@ -4805,6 +4840,7 @@ def _worker_loop():
     while True:
         _worker_state['beat'] = time.time()
         stay_awake()
+        check_main_address()
         try:
             with app.app_context():
                 # Feeds are free, so every process keeps its own list fresh; the AI jobs
@@ -4995,7 +5031,7 @@ def latest_stamp():
 @app.route('/healthz')
 def health_check():
     """Liveness/readiness probe for the host platform."""
-    status = {"status": "ok", "time": datetime.now(timezone.utc).isoformat()}
+    status = {"status": "ok", "site": "BrieflyAI", "time": datetime.now(timezone.utc).isoformat()}
     code = 200
     try:
         db.session.execute(db.text('SELECT 1'))
