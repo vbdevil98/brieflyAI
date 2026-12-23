@@ -1,0 +1,12 @@
+<nav class="sections" aria-label="Sections">
+  <ul>
+    <li><a href="{{ url_for('index') }}"{% if is_main_homepage %} aria-current="page"{% endif %}>{{ icon('fire') }}Top stories</a></li>
+    <li><a href="{{ url_for('brief') }}">{{ icon('cards-three') }}Today's brief</a></li>
+    {% for slug, label in news_topics %}
+    <li><a href="{{ url_for('topic_news', slug=slug) }}"{% if current_topic == slug %} aria-current="page"{% endif %}>{{ icon(topic_icons[slug]) }}{{ label }}</a></li>
+    {% endfor %}
+    {% for cat in categories %}
+    <li><a href="{{ url_for('index', category_name=cat) }}"{% if selected_category == cat and not is_main_homepage and not current_filter_date %} aria-current="page"{% endif %}>{{ category_labels.get(cat, cat) }}</a></li>
+    {% endfor %}
+  </ul>
+</nav>

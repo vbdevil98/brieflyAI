@@ -17,13 +17,14 @@
     if (!box) { return; }
     var words = $('p', box), tries = 0;
     function show(a) {
-      var p = document.createElement('p'), key = document.createElement('mark'), rest = document.createElement('span'), list = document.createElement('ul');
+      var p = document.createElement('p'), key = document.createElement('mark'), rest = document.createElement('span'), list = document.createElement('ul'), head = document.createElement('h3');
       p.className = 'answer sweep'; key.textContent = a.key_fact || a.groq_summary; p.appendChild(key);
       if (a.rest) { rest.className = 'rest'; rest.textContent = ' ' + a.rest; p.appendChild(rest); }
       list.className = 'takes';
-      (a.groq_takeaways || []).forEach(function (t) { var li = document.createElement('li'); li.textContent = String(t); list.appendChild(li); });
+      head.className = 'takes-title'; head.textContent = 'Key takeaways';
+      (a.groq_takeaways || []).forEach(function (t) { var li = document.createElement('li'), words = document.createElement('span'); words.textContent = String(t); li.appendChild(B.icon('check-circle-fill')); li.appendChild(words); list.appendChild(li); });
       var blurb = $('#blurb'); if (blurb) { blurb.remove(); }
-      box.replaceWith(p); if (list.children.length) { p.after(list); }
+      box.replaceWith(p); if (list.children.length) { p.after(head, list); }
       var by = $('#by-ai'); if (by) { by.hidden = false; }
     }
     function stop(text) { $$('.writing-bar', box).forEach(function (b) { b.remove(); }); words.textContent = text; }

@@ -17,7 +17,7 @@
 <a class="skip" href="#deck">Skip to the first story</a>
 <header class="deck-top">
   <p id="where" aria-live="polite">Today's brief</p>
-  <a class="icon-btn" href="{{ url_for('index') }}" aria-label="Close the brief">{{ icon('x') }}</a>
+  <a class="icon-btn" href="{{ url_for('index') }}" data-back-link aria-label="Close the brief">{{ icon('x') }}</a>
   {% if stories %}
   <nav class="steps" aria-label="Stories in this brief">
     {% for a in stories %}<a href="#s{{ loop.index }}"><span class="sr">Story {{ loop.index }}: {{ a.title }}</span></a>{% endfor %}
@@ -29,25 +29,27 @@
   <h1 class="sr">Today's brief, {{ today_label }}</h1>
   {% for a in stories %}
   {% set c = a.publishedAt|clock %}
-  <article class="slide{{ '' if a.urlToImage else ' no-photo' }}" id="s{{ loop.index }}">
-    {% if a.urlToImage %}<div class="slide-photo" data-photo><img src="{{ a.urlToImage|photo('large') }}" data-full="{{ a.urlToImage }}" alt="" width="800" height="450" {% if loop.index > 2 %}loading="lazy"{% endif %} decoding="async"></div>{% endif %}
+  <article class="slide{{ '' if a.urlToImage else ' no-photo' }}" id="s{{ loop.index }}" data-topic="{{ a.topic or '' }}">
+    {% if a.urlToImage %}<div class="slide-photo" data-photo><img class="slide-blur" src="{{ a.urlToImage|photo }}" alt="" width="400" height="225" {% if loop.index > 2 %}loading="lazy"{% endif %} decoding="async"><img src="{{ a.urlToImage|photo('cover') }}" data-full="{{ a.urlToImage }}" alt="" width="1200" height="675" {% if loop.index > 2 %}loading="lazy"{% endif %} decoding="async"></div>{% endif %}
     <div class="slide-text">
-      <p class="meta"><time datetime="{{ a.publishedAt|iso }}" title="{{ a.publishedAt|when }}"{{ ' data-ago' if 'ago' in c }}>{{ c }}</time><a class="src" href="{{ a.url }}" target="_blank" rel="noopener">{{ a.source.name }}</a>{% if a.newsrooms and a.newsrooms|length > 1 %}<span title="{{ a.newsrooms|join(', ') }}">{{ a.newsrooms|length }} newsrooms</span>{% endif %}</p>
+      <p class="cover-tags">{% if a.topic in topic_icons %}<span class="tag">{{ icon(topic_icons[a.topic], True) }}{{ topic_labels[a.topic] }}</span>{% endif %}{% if a.newsrooms and a.newsrooms|length > 1 %}<span class="tag" title="{{ a.newsrooms|join(', ') }}">{{ a.newsrooms|length }} newsrooms</span>{% endif %}</p>
       <h2><a href="{{ url_for('article_detail', article_hash_id=a.id) }}">{{ a.title }}</a></h2>
       <p class="sum"><mark>{{ a.key_fact }}</mark>{% if a.rest %} {{ a.rest }}{% endif %}</p>
-      {% if a.groq_takeaways %}<ul class="takes">{% for t in a.groq_takeaways[:3] %}<li>{{ t }}</li>{% endfor %}</ul>{% endif %}
+      {% if a.groq_takeaways %}<ul class="takes">{% for t in a.groq_takeaways[:3] %}<li>{{ icon('check-circle-fill') }}<span>{{ t }}</span></li>{% endfor %}</ul>{% endif %}
+      <p class="by"><a class="src" href="{{ a.url }}" target="_blank" rel="noopener">{{ badge(a.source.name) }}{{ a.source.name }}</a><time datetime="{{ a.publishedAt|iso }}" title="{{ a.publishedAt|when }}"{{ ' data-ago' if 'ago' in c }}>{{ c }}</time></p>
     </div>
   </article>
   {% endfor %}
   <section class="slide deck-end" id="end">
-    <div>
+    <div class="slide-photo"><img src="{{ asset('landing/darjeeling-1200.webp') }}" alt="" width="1200" height="792" loading="lazy" decoding="async"></div>
+    <div class="slide-text">
       {% if stories %}
       <h2 class="h2">You're up to date</h2>
       <p class="lede" style="margin-top:12px">That was the news that mattered most on {{ today_label }}. The brief changes as the day does, so come back this evening or tomorrow.</p>
       <div class="cta">
         <a class="btn btn-solid" href="{{ url_for('index') }}">See all top stories</a>
-        <a class="btn btn-line" href="https://wa.me/?text={{ ('*Today\'s brief, ' ~ today_label ~ '*\n\n' ~ (stories[:5]|map(attribute='title')|map('string')|join('\n\n')) ~ '\n\nAll ' ~ stories|length ~ ' in ' ~ minutes ~ ' minutes: ' ~ url_for('brief', _external=True))|urlencode }}" target="_blank" rel="noopener">{{ icon('whatsapp-logo') }}Send the brief</a>
-        <button class="btn btn-quiet" type="button" data-restart>Start again</button>
+        <a class="btn btn-glass" href="https://wa.me/?text={{ ('*Today\'s brief, ' ~ today_label ~ '*\n\n' ~ (stories[:5]|map(attribute='title')|map('string')|join('\n\n')) ~ '\n\nAll ' ~ stories|length ~ ' in ' ~ minutes ~ ' minutes: ' ~ url_for('brief', _external=True))|urlencode }}" target="_blank" rel="noopener">{{ icon('whatsapp-logo') }}Send the brief</a>
+        <button class="btn btn-glass" type="button" data-restart>Start again</button>
       </div>
       {% else %}
       <h2 class="h2">Today's brief is being written</h2>
@@ -59,9 +61,9 @@
 </main>
 {% if stories %}
 <footer class="deck-bar">
-  <button class="btn btn-quiet" type="button" data-listen aria-pressed="false" hidden>{{ icon('headphones') }}<span>Listen</span></button>
+  <button class="btn btn-glass" type="button" data-listen aria-pressed="false" hidden>{{ icon('headphones') }}<span>Listen</span></button>
   <div class="go">
-    <button class="btn btn-line" type="button" data-back aria-label="Previous story" disabled>{{ icon('caret-left') }}</button>
+    <button class="btn btn-glass" type="button" data-back aria-label="Previous story" disabled>{{ icon('caret-left') }}</button>
     <button class="btn btn-solid" type="button" data-next>Next{{ icon('caret-right', True) }}</button>
   </div>
 </footer>

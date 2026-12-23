@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#181818" media="(prefers-color-scheme: dark)">
-<script>(function(d){try{var c=/(?:^|; )darkMode=(\w+)/.exec(document.cookie);d.dataset.theme=c?(c[1]==='enabled'?'dark':'light'):(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}})(document.documentElement)</script>
+<meta name="theme-color" content="#f6f2ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131209" media="(prefers-color-scheme: dark)">
+<script>(function(d){d.classList.add('js');try{var c=/(?:^|; )darkMode=(\w+)/.exec(document.cookie);d.dataset.theme=c?(c[1]==='enabled'?'dark':'light'):(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}})(document.documentElement)</script>
 {% set token = csrf_token() %}
 {% if token %}<meta name="csrf-token" content="{{ token }}">{% endif %}
 <title>{% block title %}BrieflyAI{% endblock %}</title>
@@ -22,12 +22,13 @@
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">{% endblock %}
 <meta name="twitter:card" content="summary_large_image">
 {% endblock %}
+<link rel="preload" href="{{ asset('fonts/instrument-serif.woff2') }}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{{ asset('fonts/manrope.woff2') }}" as="font" type="font/woff2" crossorigin>
-<style>@font-face{font-family:Manrope;src:url({{ asset('fonts/manrope.woff2') }}) format("woff2");font-weight:400 700;font-display:swap}@font-face{font-family:"Manrope Fallback";src:local("Arial"),local("Roboto");size-adjust:105.7%;ascent-override:100.9%;descent-override:28.4%;line-gap-override:0%}</style>
+<style>@font-face{font-family:"Instrument Serif";src:url({{ asset('fonts/instrument-serif.woff2') }}) format("woff2");font-weight:400;font-display:swap}@font-face{font-family:"Serif Fallback";src:local("Times New Roman"),local("Tinos");size-adjust:85.4%;ascent-override:115.9%;descent-override:36.3%;line-gap-override:0%}@font-face{font-family:Manrope;src:url({{ asset('fonts/manrope.woff2') }}) format("woff2");font-weight:400 700;font-display:swap}@font-face{font-family:"Manrope Fallback";src:local("Arial"),local("Roboto");size-adjust:105.7%;ascent-override:100.9%;descent-override:28.4%;line-gap-override:0%}</style>
 <link rel="stylesheet" href="{{ asset('app.css') }}">
 <link rel="manifest" href="{{ url_for('web_manifest') }}">
 <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
-<link rel="icon" href="{{ url_for('app_icon', size=192, v=4) }}" type="image/svg+xml">
+<link rel="icon" href="{{ url_for('app_icon', size=192, v=5) }}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
 <link rel="alternate" type="application/rss+xml" title="BrieflyAI: India news in short" href="{{ url_for('rss_feed') }}">
 {% if adsense_client %}<meta name="google-adsense-account" content="{{ adsense_client }}">{% endif %}
@@ -39,7 +40,8 @@
 <a class="skip" href="#main">Skip to the page</a>
 {% block header %}
 <header class="top">
-  <div class="wrap top-row">
+  <div class="top-row glass">
+    {% block back %}{% endblock %}
     <a class="brand" href="{{ url_for('index') }}">{{ logo }}BrieflyAI</a>
     <form class="find" action="{{ url_for('search_results') }}" role="search">
       <label class="sr" for="q">Search the news</label>
@@ -49,7 +51,7 @@
     </form>
     <div class="tools">
       <button class="icon-btn only-small" type="button" data-search aria-label="Search" aria-expanded="false">{{ icon('magnifying-glass') }}</button>
-      <button class="icon-btn only-wide" type="button" data-theme-toggle aria-label="Use the dark theme">{{ icon('moon') }}</button>
+      <button class="icon-btn" type="button" data-theme-toggle aria-label="Use the dark theme">{{ icon('moon') }}</button>
       {% if session.user_id %}
       <button class="icon-btn" type="button" popovertarget="me" aria-label="Your account"><span class="avatar">{{ (session.user_name or 'R')[0]|upper }}</span></button>
       <div id="me" class="pop" popover>
@@ -63,36 +65,24 @@
         <a href="{{ url_for('logout') }}">{{ icon('sign-out') }}Sign out</a>
       </div>
       {% else %}
-      <a class="btn btn-s only-wide" href="{{ url_for('login') }}">Sign in</a>
+      <a class="btn btn-s btn-solid only-wide" href="{{ url_for('login') }}">Sign in</a>
       {% endif %}
-      <button class="icon-btn only-small" type="button" data-open="menu" aria-label="Menu">{{ icon('list') }}</button>
+      <button class="icon-btn only-wide" type="button" data-open="menu" aria-label="Menu">{{ icon('list') }}</button>
     </div>
   </div>
 </header>
 {% endblock %}
-{% block sections %}
-<nav class="sections" aria-label="Sections">
-  <div class="wrap"><ul>
-    <li><a href="{{ url_for('index') }}"{% if is_main_homepage %} aria-current="page"{% endif %}>Top stories</a></li>
-    <li><a href="{{ url_for('brief') }}">Today's brief</a></li>
-    {% for slug, label in news_topics %}
-    <li><a href="{{ url_for('topic_news', slug=slug) }}"{% if current_topic == slug %} aria-current="page"{% endif %}>{{ label }}</a></li>
-    {% endfor %}
-    {% for cat in categories %}
-    <li><a href="{{ url_for('index', category_name=cat) }}"{% if selected_category == cat and not is_main_homepage and not current_filter_date %} aria-current="page"{% endif %}>{{ category_labels.get(cat, cat) }}</a></li>
-    {% endfor %}
-  </ul></div>
-</nav>
-{% endblock %}
+{% block sections %}{% include "_sections.html" %}{% endblock %}
 <main id="main"{% block main_attrs %} class="wrap"{% endblock %}>
 {% block content %}{% endblock %}
 </main>
 <footer class="foot">
-  <div class="wrap">
+  <picture class="foot-bg" aria-hidden="true"><source media="(min-width: 760px)" srcset="{{ asset('landing/bombay-harbour-2400.webp') }}"><img src="{{ asset('landing/bombay-harbour-1200.webp') }}" alt="" width="1200" height="621" loading="lazy" decoding="async"></picture>
+  <div class="foot-card glass">
     <div class="foot-grid">
       <div>
         <a class="brand" href="{{ url_for('landing') }}">{{ logo }}BrieflyAI</a>
-        <p class="quiet" style="max-width:36ch">India's news with the main fact already highlighted. Summaries are written by AI and can be wrong, so every story links to the newsroom that reported it.</p>
+        <p>India's news, one minute per story. Summaries are written by AI and can be wrong, so every story links to the newsroom that reported it.</p>
       </div>
       <nav aria-label="Read">
         <h2>Read</h2>
@@ -116,14 +106,23 @@
       </nav>
       <form action="{{ url_for('subscribe') }}" method="post" data-check>
         <h2><label for="join">The morning email</label></h2>
-        <p class="quiet">Not running yet. Leave your address and you get the first one.</p>
+        <p>Not running yet. Leave your address and you get the first one.</p>
         {% if token %}<input type="hidden" name="csrf_token" value="{{ token }}">{% endif %}
         <div class="join"><input class="input" id="join" name="email" type="email" placeholder="you@example.com" autocomplete="email" required><button class="btn btn-solid" type="submit">Join</button></div>
       </form>
     </div>
-    <div class="foot-end"><span>&copy; {{ current_year }} BrieflyAI. Made in India.</span><button class="text-btn only-wide" type="button" data-open="keys">Keyboard shortcuts</button></div>
+    <div class="foot-end"><span>&copy; {{ current_year }} BrieflyAI. Made in India.</span><span>Photos of India around 1890 from the Library of Congress. This one is Bombay harbour.</span><button class="text-btn only-wide" type="button" data-open="keys">Keyboard shortcuts</button></div>
   </div>
 </footer>
+{% block tabbar %}
+<nav class="tabbar glass" aria-label="Main">
+  <a href="{{ url_for('index') }}"{% if is_main_homepage %} aria-current="page"{% endif %}>{{ icon('house-fill' if is_main_homepage else 'house') }}News</a>
+  <a href="{{ url_for('brief') }}">{{ icon('cards-three') }}Brief</a>
+  <a href="{{ url_for('index') }}#search" data-search role="button">{{ icon('magnifying-glass') }}Search</a>
+  <a href="{{ url_for('profile') if session.user_id else url_for('login', next=url_for('profile')) }}"{% if request.endpoint == 'profile' %} aria-current="page"{% endif %}>{{ icon('bookmark-simple-fill' if request.endpoint == 'profile' else 'bookmark-simple') }}Saved</a>
+  <button type="button" data-open="menu">{{ icon('list') }}Menu</button>
+</nav>
+{% endblock %}
 {% endblock %}
 
 <dialog id="menu" class="menu" aria-label="Menu">
@@ -131,9 +130,9 @@
   <nav aria-label="All sections">
     <h2>News</h2>
     <ul class="two">
-      <li><a href="{{ url_for('index') }}"{% if is_main_homepage %} aria-current="page"{% endif %}>Top stories</a></li>
-      <li><a href="{{ url_for('brief') }}">Today's brief</a></li>
-      {% for slug, label in news_topics %}<li><a href="{{ url_for('topic_news', slug=slug) }}"{% if current_topic == slug %} aria-current="page"{% endif %}>{{ label }}</a></li>{% endfor %}
+      <li><a href="{{ url_for('index') }}"{% if is_main_homepage %} aria-current="page"{% endif %}><span>{{ icon('fire') }}Top stories</span></a></li>
+      <li><a href="{{ url_for('brief') }}"><span>{{ icon('cards-three') }}Today's brief</span></a></li>
+      {% for slug, label in news_topics %}<li><a href="{{ url_for('topic_news', slug=slug) }}"{% if current_topic == slug %} aria-current="page"{% endif %}><span>{{ icon(topic_icons[slug]) }}{{ label }}</span></a></li>{% endfor %}
       {% for cat in categories %}<li><a href="{{ url_for('index', category_name=cat) }}">{{ category_labels.get(cat, cat) }}</a></li>{% endfor %}
     </ul>
     <h2>You</h2>

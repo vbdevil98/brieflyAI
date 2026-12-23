@@ -1270,9 +1270,10 @@ def icon_svg(name, small=False):
                   f'<use href="{asset_url("icons.svg")}#{name}"/></svg>')
 
 
-# The mark: a page of three lines, the short one highlighted. That is the whole product.
-LOGO_SVG = Markup('<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7"/>'
-                  '<path fill="#fff" d="M8 8.5h16v3H8zM8 14.5h11v3H8z"/><path fill="#ffe94a" d="M8 20.5h6v3H8z"/></svg>')
+# The mark: a page of three lines, and the short one is the gist. That is the whole product.
+LOGO_SVG = Markup('<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-tile" x="1" y="1" width="30" height="30" rx="9"/>'
+                  '<rect class="logo-line" x="8" y="8.5" width="16" height="3" rx="1.5"/><rect class="logo-line" x="8" y="14.5" width="11" height="3" rx="1.5"/>'
+                  '<rect class="logo-gist" x="8" y="20.5" width="6" height="3" rx="1.5"/></svg>')
 
 
 @app.after_request
@@ -1403,7 +1404,7 @@ def report_article(article_hash_id):
 
 # --- The one line that matters --------------------------------------------------------------
 # Every summary is written to open with the single most important fact (SUMMARY_SYSTEM_PROMPT).
-# The pages highlight that first sentence, so it has to be found reliably: "Dr.", "J.", "D.K."
+# The pages put that first sentence in front, so it has to be found reliably: "Dr.", "J.", "D.K."
 # and "Rs." do not end a sentence. Checked against all 4,034 summaries on the live site.
 _NOT_AN_ENDING = frozenset(
     'mr mrs ms dr prof sr jr st smt shri rs no nos vs v gen lt col maj capt sgt adv hon rev gov sen rep govt '
@@ -1512,7 +1513,15 @@ def _home_lists():
         most_read = [a for a in most_read_articles(limit=12) if not lead or a['id'] != lead['id']][:5]
         shown = ([lead] if lead else []) + top + newest
         yesterday = [a for a in yesterdays_biggest() if not any(same_event(a, b) for b in shown)]
-        lists = {'lead': lead, 'top': top, 'latest': attach_summaries(newest), 'most_read': most_read,
+        # One shelf per topic, photos only, with nothing that is already on the page.
+        used |= {a['id'] for a in most_read} | {a['id'] for a in yesterday[:4]}
+        shelves = []
+        for slug, label in NEWS_TOPICS:
+            picks = [a for a in latest_articles(slug) if a.get('urlToImage') and a['id'] not in used][:6]
+            if slug != 'india' and len(picks) >= 3:
+                shelves.append({'slug': slug, 'label': label, 'stories': picks})
+                used |= {a['id'] for a in picks}
+        lists = {'lead': lead, 'top': top, 'latest': attach_summaries(newest), 'most_read': most_read, 'shelves': shelves,
                  'yesterday': yesterday[:4], 'brief_count': len(brief_stories()),
                  'brief_minutes': reading_minutes(brief_stories()),
                  'newest': latest[0]['publishedAt'] if latest else None}
@@ -1547,7 +1556,10 @@ def index(page=1, category_name='All Articles'):
                                lead=lead, top=decorate_articles(lists['top']),
                                latest=decorate_articles(lists['latest']),
                                most_read=lists['most_read'], yesterday=decorate_articles(lists['yesterday']),
+                               shelves=lists['shelves'],
                                brief_count=lists['brief_count'], brief_minutes=lists['brief_minutes'],
+                               rings=list({a['urlToImage']: a for a in reversed(brief_stories()) if a.get('urlToImage')}.values())[::-1],
+                               ring_order={a['id']: n for n, a in enumerate(brief_stories(), 1)},
                                synthesis=synthesis.get('synthesis_text'), keywords=synthesis.get('keywords', []),
                                newest_stamp=lists['newest'], updated_at=NEWS.refreshed_at or None,
                                selected_category=category_name, is_main_homepage=True,
@@ -2367,7 +2379,7 @@ def _landing_testimonials(limit=6):
 
 # ==============================================================================
 # --- Front page (/) ---
-# Explains the product by showing it: today's real key facts, already highlighted. Everything
+# Explains the product by showing it: today's real stories and summaries. Everything
 # it states is read from the app's own settings and data, so it cannot drift out of date.
 # ==============================================================================
 _LANDING_SOURCE_LABELS = (
@@ -2380,7 +2392,7 @@ _LANDING_SOURCE_LABELS = (
     ('economictimes', 'The Economic Times'),
     ('livemint', 'Mint'),
 )
-LANDING_TAGLINE = ("You don't need every word of every story. You need", "the line that matters.")
+LANDING_TAGLINE = "You don't need every word of every story. You need what happened, in plain words, and a link to the rest."
 LANDING_OG_IMAGE = 'og-welcome.jpg'
 
 
@@ -2414,8 +2426,7 @@ def _landing_faqs(sources_sentence):
          "a": "Yes. Every story and every summary is free to read, and you don't need an account or a card."},
         {"q": "Who writes the summaries?",
          "a": "A large language model writes them from the text of each article. It is told to stay neutral, open with "
-              "the most important fact, keep the summary under 60 words and list three or four takeaways. "
-              "That opening fact is the part we highlight in yellow."},
+              "the most important fact, keep the summary under 60 words and list three or four takeaways."},
         {"q": "Can a summary be wrong?",
          "a": "Yes. AI can miss context or nuance, which is why every summary links to the original report. "
               "When a story matters to you, read it at the source. If you spot a mistake, every story has a link to tell us."},
@@ -3016,14 +3027,14 @@ def web_manifest():
         "start_url": "/news",
         "scope": "/",
         "display": "standalone",
-        "background_color": "#FFFFFF",
-        "theme_color": "#FFFFFF",
+        "background_color": "#F6F2EA",
+        "theme_color": "#F6F2EA",
         "shortcuts": [
             {"name": "Today's brief", "url": "/brief"},
             {"name": "Search the news", "url": "/news#search"},
         ],
         "icons": [{
-            "src": url_for('app_icon', size=size, v=4),
+            "src": url_for('app_icon', size=size, v=5),
             "sizes": f"{size}x{size}",
             "type": "image/svg+xml",
             "purpose": "any",
@@ -3048,10 +3059,10 @@ def app_icon(size):
     size = 512 if size not in (192, 512) else size
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="{size}" height="{size}">'
-        '<rect width="512" height="512" rx="112" fill="#000"/>'
-        '<rect x="128" y="136" width="256" height="48" fill="#fff"/>'
-        '<rect x="128" y="232" width="176" height="48" fill="#fff"/>'
-        '<rect x="128" y="328" width="96" height="48" fill="#FFE94A"/>'
+        '<rect width="512" height="512" rx="112" fill="#16140F"/>'
+        '<rect x="128" y="136" width="256" height="48" rx="24" fill="#F7F5EF"/>'
+        '<rect x="128" y="232" width="176" height="48" rx="24" fill="#F7F5EF"/>'
+        '<rect x="128" y="328" width="96" height="48" rx="24" fill="#6CC9BD"/>'
         '</svg>'
     )
     return Response(svg, mimetype='image/svg+xml',
@@ -3071,9 +3082,9 @@ def service_worker():
     do); pages always come from the network first, with the last 40 kept for when there is none.
     Served from the root so it covers the whole site.
     """
-    keep = [url_for('offline_page')] + [asset_url(f) for f in ('app.css', 'app.js', 'icons.svg', 'fonts/manrope.woff2')]
+    keep = [url_for('offline_page')] + [asset_url(f) for f in ('app.css', 'app.js', 'icons.svg', 'fonts/manrope.woff2', 'fonts/instrument-serif.woff2')]
     sw = """
-const FILES = 'brieflyai-files-v5', PAGES = 'brieflyai-pages-v5', OFFLINE = '/offline', MAX_PAGES = 40;
+const FILES = 'brieflyai-files-v6', PAGES = 'brieflyai-pages-v6', OFFLINE = '/offline', MAX_PAGES = 40;
 const KEEP = %s;
 const PERSONAL = /^\\/(admin|account|login|register|profile|share-your-experience|auth)/;
 
@@ -3572,7 +3583,7 @@ def refresh_news(wait=False):
         if not merged:
             app.logger.warning("News refresh: every feed failed; keeping the previous list.")
             return False
-        articles = sorted(merged.values(), key=lambda a: a['publishedAt'], reverse=True)[:LATEST_KEEP]
+        articles = drop_filler_photos(sorted(merged.values(), key=lambda a: a['publishedAt'], reverse=True)[:LATEST_KEEP])
         _remember_in_memory(articles)
         with NEWS.lock:
             NEWS.articles = articles
@@ -3602,11 +3613,40 @@ def _refresh_in_background():
     threading.Thread(target=run, name='news-refresh', daemon=True).start()
 
 
+# When a story has no photo of its own, newsrooms attach a stock picture: a logo, "India News" over
+# Parliament, a "Breaking news" card. In November and December one Times of India logo came with 390
+# stories. They make every page look the same, so such a story is treated as having no photo.
+_FILLER_PHOTO = re.compile(r'ht-generic|_generic_\d{13}|breaking-?news|news-?flash|msid-47529300|/news_?\d?_?\d{8}|untitled_design'
+                           r'|placeholder|social-graphic|logo[-_]white|/default[-_./]', re.I)
+
+
+def _photo_key(url):
+    """The same picture at any size or with any crop: its file name, without the address around it."""
+    found = re.search(r'msid-(\d+)', url)
+    return found.group(1) if found else url.split('?')[0].rsplit('/', 1)[-1]
+
+
+def own_photo(url):
+    return url if url and not _FILLER_PHOTO.search(url) else None
+
+
+def drop_filler_photos(articles):
+    """Take the picture away from stories that share it with two or more others."""
+    uses = defaultdict(set)
+    for art in articles:
+        if art.get('urlToImage'):
+            uses[_photo_key(art['urlToImage'])].add(art['title'])
+    for art in articles:
+        if art.get('urlToImage') and (len(uses[_photo_key(art['urlToImage'])]) > 2 or not own_photo(art['urlToImage'])):
+            art['urlToImage'] = None
+    return articles
+
+
 def _article_from_row(row):
     published = row.published_at.replace(tzinfo=timezone.utc) if row.published_at else _utcnow()
     return {
         'id': row.article_hash_id, 'title': row.title, 'description': row.description or '',
-        'url': row.url, 'urlToImage': row.image_url, 'publishedAt': published.isoformat(),
+        'url': row.url, 'urlToImage': own_photo(row.image_url), 'publishedAt': published.isoformat(),
         'source': {'name': row.source_name or 'News'}, 'topic': row.topic,
         'is_community_article': False, 'groq_summary': None, 'groq_takeaways': None,
     }
@@ -3669,7 +3709,7 @@ def _load_latest_from_db():
         app.logger.warning(f"Could not load stored stories: {e}")
         return
     if rows and not NEWS.articles:
-        articles = [_article_from_row(r) for r in rows]
+        articles = drop_filler_photos([_article_from_row(r) for r in rows])
         _remember_in_memory(articles)
         with NEWS.lock:
             if not NEWS.articles:
@@ -4675,6 +4715,16 @@ def photo_filter(url, size='small'):
     is not recognised is used as it is, and app.js falls back to the original if a small copy fails.
     """
     url, small = url or '', size == 'small'
+    if size == 'cover':  # fills a phone screen, so it needs the pixels; one or two of these per page at most
+        if 'images.indianexpress.com/' in url:
+            return url.split('?')[0] + '?w=1200'
+        if 'static.toiimg.com/' in url and (found := re.search(r'msid-(\d+)', url)):
+            return f"https://static.toiimg.com/thumb/msid-{found.group(1)},width-1200,resizemode-4.cms"
+        if 'ndtvimg.com/' in url:
+            return re.sub(r'width=\d+,height=\d+', 'width=1200,height=675', url)
+        if 'tosshub.com/' in url and 'size=' not in url:
+            return url + ('&' if '?' in url else '?') + 'size=1200:675'
+        return url
     if 'hindustantimes.com/ht-img/' in url:
         return re.sub(r'/1600x900/(?:logo/)?', '/400x225/' if small else '/960x540/', url)
     if 'livemint.com/lm-img/' in url:
@@ -4706,10 +4756,29 @@ def iso_filter(value):
 app.jinja_env.filters['iso'] = iso_filter
 
 
+# One small drawing per topic, used on chips, cards and circles (names from static/icons.svg).
+TOPIC_ICONS = {'india': 'map-pin', 'business': 'chart-line-up', 'world': 'globe-hemisphere-east',
+               'sports': 'cricket', 'tech': 'cpu', 'entertainment': 'film-slate'}
+
+
+def newsroom_badge(name):
+    """The round badge beside a newsroom's name: its initials in one of six quiet colours. Not a logo."""
+    words = [w for w in re.findall(r"[A-Za-z]+", str(name or '')) if w.lower() not in ('the', 'of', 'and')]
+    letters = ''.join(w[0] for w in words[:2]).upper() or 'N'
+    if len(words) == 1:
+        letters = words[0][0].upper()
+    tint = sum(map(ord, str(name or ''))) % 6
+    return Markup(f'<span class="badge" data-tint="{tint}" aria-hidden="true">{letters}</span>')
+
+
 @app.context_processor
 def inject_news_helpers():
     today = datetime.now(INDIAN_TIMEZONE)
+    part = ('night' if today.hour < 4 or today.hour >= 21 else 'morning' if today.hour < 12
+            else 'afternoon' if today.hour < 17 else 'evening')
     return {'news_topics': NEWS_TOPICS, 'topic_labels': TOPIC_LABELS,
+            'topic_icons': TOPIC_ICONS, 'badge': newsroom_badge,
+            'part_of_day': part, 'greeting': 'Good ' + ('evening' if part == 'night' else part),
             'today_label': f"{today.strftime('%A')}, {today.day} {today.strftime('%B')}",
             'today_iso': today.strftime('%Y-%m-%d'), 'story_days': STORY_RETENTION_DAYS}
 

@@ -2,8 +2,11 @@
 {% block title %}Create an account | BrieflyAI{% endblock %}
 {% block robots_meta %}<meta name="robots" content="noindex, follow">{% endblock %}
 {% block meta_description %}Create a free BrieflyAI account to save stories, comment and post to the Community Hub.{% endblock %}
+{% block body_attrs %} class="over scene"{% endblock %}
+{% block sections %}{% endblock %}
 {% block content %}
-<div class="gate">
+<picture class="scene-bg" aria-hidden="true"><source media="(min-width: 760px)" srcset="{{ asset('landing/hero-nirmahal-ghat-2400.webp') }}"><img src="{{ asset('landing/hero-nirmahal-ghat-mobile-900.webp') }}" alt="" width="900" height="1452"></picture>
+<div class="gate glass">
   <div>
     <h1 class="h2">Create your account</h1>
     {% with google_context='signup', google_text='signup_with' %}{% include "_google.html" %}{% endwith %}

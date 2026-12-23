@@ -13,7 +13,7 @@
     where.textContent = i < stories ? 'Story ' + (i + 1) + ' of ' + stories : 'All read';
     back.disabled = i === 0; next.hidden = i >= stories;
     var sum = $('.sum', slides[i]); if (sum) { sum.classList.add('sweep'); }
-    slides.forEach(function (s, n) { s.inert = n !== i; });
+    slides.forEach(function (s, n) { s.inert = n !== i; s.classList.toggle('now', n === i); });
   }
   var due = false;
   deck.addEventListener('scroll', function () { if (!due) { due = true; requestAnimationFrame(function () { due = false; at(Math.round(deck.scrollLeft / deck.clientWidth)); }); } }, { passive: true });
@@ -25,9 +25,11 @@
     if ($('dialog[open]')) { return; }
     if (e.key === 'ArrowRight' || (e.key === ' ' && e.target === document.body)) { e.preventDefault(); go(now + 1); }
     if (e.key === 'ArrowLeft') { e.preventDefault(); go(now - 1); }
-    if (e.key === 'Escape') { location.href = '/news'; }
+    if (e.key === 'Escape') { $('[data-back-link]').click(); }
   });
-  at(0);
+  var from = slides.map(function (s) { return '#' + s.id; }).indexOf(location.hash); /* a circle on the news page opens its own story */
+  if (from > 0) { deck.scrollTo({ left: slides[from].offsetLeft, behavior: 'instant' }); }
+  at(Math.max(0, from));
 
   /* --- Listen: reads each story and turns the page itself --- */
   var b = $('[data-listen]'), on = false;
