@@ -7,6 +7,6 @@
   <h1 class="h1">There is no page here</h1>
   <p class="lede">The address may have a typo, or the page has moved. Search for the story, or start from the top.</p>
   <form class="find open" action="{{ url_for('search_results') }}" role="search" aria-label="Search for the story"><label class="sr" for="q2">Search the news</label><input id="q2" name="query" type="search" placeholder="Search the news" required>{{ icon('magnifying-glass') }}</form>
-  <p><a class="btn btn-solid" href="{{ url_for('index') }}">See today's top stories</a></p>
+  <p><a class="btn btn-solid" href="{{ url_for('index') }}">See today’s top stories</a></p>
 </div>
 {% endblock %}

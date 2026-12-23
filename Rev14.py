@@ -27,6 +27,7 @@ from flask import (Flask, render_template, url_for, redirect, request, jsonify, 
                    has_app_context)
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import func, case
+from sqlalchemy.exc import InterfaceError, OperationalError, PendingRollbackError, TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import joinedload
 from newspaper import Article, Config
 from dotenv import load_dotenv
@@ -193,14 +194,13 @@ SUPABASE_PROJECT_REF = (os.environ.get('SUPABASE_PROJECT_REF') or 'szxesgdqoenhc
 SUPABASE_REGION = (os.environ.get('SUPABASE_REGION') or 'ap-southeast-1').strip()
 
 
-def _supabase_url_from_password(password):
+def _supabase_addresses(password):
     """
-    Build the Supabase connection string from just the database password, so setting up
-    needs one value instead of a hand-edited URL. Supabase runs its connection pooler on
-    two clusters per region; the one that accepts this project's login is used.
+    Connection strings built from just the database password, so setting up needs one value
+    instead of a hand-edited URL. Supabase runs its connection pooler on two clusters per
+    region and only one of them accepts this project's login, so there are two to try.
     Session pooler (port 5432) works from Render, which cannot reach Supabase over IPv6.
     """
-    import psycopg2
     user = (os.environ.get('SUPABASE_DB_USER') or f'postgres.{SUPABASE_PROJECT_REF}').strip()
     port = int(os.environ.get('SUPABASE_POOLER_PORT') or 5432)
     name = (os.environ.get('SUPABASE_DB_NAME') or 'postgres').strip()
@@ -208,19 +208,8 @@ def _supabase_url_from_password(password):
     hosts = [pinned] if pinned else [f'aws-0-{SUPABASE_REGION}.pooler.supabase.com',
                                      f'aws-1-{SUPABASE_REGION}.pooler.supabase.com']
     sslmode = (os.environ.get('SUPABASE_SSLMODE') or 'require').strip()
-    errors = []
-    for host in hosts:
-        url = (f"postgresql://{urllib.parse.quote(user, safe='')}:{urllib.parse.quote(password, safe='')}"
-               f"@{host}:{port}/{name}?sslmode={sslmode}")
-        try:
-            psycopg2.connect(url, connect_timeout=10).close()
-            app.logger.info(f"Supabase: connected through {host} as {user}.")
-            return url
-        except psycopg2.OperationalError as e:
-            # The message never contains the password; keep only its first line.
-            errors.append(f"{host}: {str(e).strip().splitlines()[0] if str(e).strip() else 'connection failed'}")
-    raise RuntimeError("Could not sign in to the Supabase database with SUPABASE_DB_PASSWORD. "
-                       "Check the password was copied in full. Tried: " + " | ".join(errors))
+    return [f"postgresql://{urllib.parse.quote(user, safe='')}:{urllib.parse.quote(password, safe='')}"
+            f"@{host}:{port}/{name}?sslmode={sslmode}" for host in hosts]
 
 
 # PRIMARY_DATABASE_URL (or just SUPABASE_DB_PASSWORD) is the permanent database. DATABASE_URL
@@ -228,8 +217,10 @@ def _supabase_url_from_password(password):
 # set the app runs on the primary one and, on its first start, copies every table across
 # from DATABASE_URL (see import_legacy_database), so the move never loses an account.
 primary_database_url = (os.environ.get('PRIMARY_DATABASE_URL') or '').strip()
+_primary_addresses = [primary_database_url] if primary_database_url else []
 if not primary_database_url and (os.environ.get('SUPABASE_DB_PASSWORD') or '').strip():
-    primary_database_url = _supabase_url_from_password(os.environ['SUPABASE_DB_PASSWORD'].strip())
+    _primary_addresses = _supabase_addresses(os.environ['SUPABASE_DB_PASSWORD'].strip())
+    primary_database_url = _primary_addresses[0]
 legacy_database_url = (os.environ.get('DATABASE_URL') or '').strip()
 database_url = primary_database_url or legacy_database_url
 
@@ -332,11 +323,87 @@ app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
     'pool_pre_ping': True,
     'pool_recycle': 280,
 }
+
+# --- When the database does not answer ---
+DATABASE_TROUBLE = (OperationalError, InterfaceError, PendingRollbackError, PoolTimeoutError)
+# A free Supabase database is paused when nobody uses it for a week, and any database can be gone for
+# a minute. The news does not need it. So the site starts and runs without it: pages show what is in
+# memory, summaries are still written, accounts say they are resting, and it reconnects by itself.
+DATABASE = {'away_since': None, 'retry_at': 0.0, 'failures': 0, 'ready': False}
+_DATABASE_ADDRESSES = [_postgres_uri(address) for address in (_primary_addresses or [database_url])] if using_postgres_flag else []
+_probe_lock = threading.Lock()
+
+
+def database_is_away():
+    return DATABASE['away_since'] is not None
+
+
+def database_answers():
+    """Ask it, for a page that should look different when it does not."""
+    try:
+        db.session.execute(db.text('SELECT 1'))
+        return True
+    except Exception:
+        db.session.rollback()
+        return False
+
+
+def _open_database():
+    """
+    A new connection for the pool. While the database is away one request at a time finds out
+    whether it is back, after 5 seconds, then 10, 20 and 30. Everyone else is told at once, so a
+    page never waits for a database that is not there.
+    """
+    import psycopg2
+    from sqlalchemy.engine import make_url
+    probing = database_is_away()
+    if probing and (time.time() < DATABASE['retry_at'] or not _probe_lock.acquire(blocking=False)):
+        raise psycopg2.OperationalError('the database is away')
+    try:
+        problems = []
+        for address in list(_DATABASE_ADDRESSES):
+            url = make_url(address)
+            args, options = url.get_dialect()().create_connect_args(url)
+            try:
+                connection = psycopg2.connect(*args, **{
+                    'connect_timeout': 6, 'keepalives_idle': 30, 'keepalives_interval': 10, 'keepalives_count': 3,
+                    'tcp_user_timeout': 15000, **options})
+            except psycopg2.OperationalError as e:
+                # The message never contains the password; keep only its first line.
+                problems.append((str(e).strip().splitlines() or ['no answer'])[0])
+                continue
+            if address != _DATABASE_ADDRESSES[0]:
+                _DATABASE_ADDRESSES.remove(address)
+                _DATABASE_ADDRESSES.insert(0, address)
+            if database_is_away():
+                app.logger.info(f"The database is back after {time.time() - DATABASE['away_since']:.0f} seconds.")
+            DATABASE.update(away_since=None, retry_at=0.0, failures=0)
+            return connection
+        DATABASE['failures'] += 1
+        pause = min(30, 5 * 2 ** min(6, DATABASE['failures'] - 1))
+        DATABASE['away_since'] = DATABASE['away_since'] or time.time()
+        DATABASE['retry_at'] = time.time() + pause
+        app.logger.warning(f"The database does not answer, the news goes on without it. Next try in {pause} seconds. "
+                           + " | ".join(problems))
+        raise psycopg2.OperationalError(" | ".join(problems))
+    finally:
+        if probing:
+            _probe_lock.release()
+
+
 if using_postgres_flag:
     # Stay well inside the free connection limits of hosted Postgres poolers.
     app.config['SQLALCHEMY_ENGINE_OPTIONS'].update({
-        'pool_size': 5, 'max_overflow': 5, 'pool_timeout': 10, 'connect_args': {'connect_timeout': 10},
+        'pool_size': 5, 'max_overflow': 5, 'pool_timeout': 10, 'creator': _open_database,
     })
+    try:
+        _open_database().close()
+    except Exception as e:
+        # Any other trouble passes by itself. A wrong password does not, and stopping here keeps the
+        # previous version of the site running, on its working password.
+        if re.search(r'password authentication failed|SASL authentication failed|wrong password', str(e), re.I):
+            raise RuntimeError("The database refused its password. Check that SUPABASE_DB_PASSWORD or "
+                               f"PRIMARY_DATABASE_URL was copied in full. {e}") from None
 db = SQLAlchemy(app) 
 app.logger.info(f"SQLAlchemy instance created.")
 app.logger.info(f"--- End of Database Configuration ---")
@@ -556,6 +623,41 @@ def clean_text(value, max_length, allow_empty=False):
     if len(value) > max_length:
         return None, f"Too long - please keep this under {max_length} characters."
     return value, None
+
+
+# --- One address -------------------------------------------------------------
+# Readers should only ever see brieflyai.in, but Render also answers under a technical address of its
+# own (something.onrender.com). That one sends everybody on, for as long as the real address answers
+# with this version of the site. MAIN_ADDRESS=off turns it off.
+MAIN_ADDRESS = (os.environ.get('MAIN_ADDRESS') or 'brieflyai.in').strip().lower()
+MAIN_ADDRESS_CHECK_SECONDS = 300
+_main_address = {'works': False, 'next': 0.0}
+
+
+def check_main_address():
+    """Asked by the background worker, so nobody is ever sent to an address that is down."""
+    if MAIN_ADDRESS == 'off' or not os.environ.get('RENDER_EXTERNAL_URL') or time.time() < _main_address['next']:
+        return
+    _main_address['next'] = time.time() + MAIN_ADDRESS_CHECK_SECONDS
+    try:
+        answer = requests.get(f'https://{MAIN_ADDRESS}/healthz', timeout=10, allow_redirects=False,
+                              headers={'User-Agent': 'BrieflyAI checking its address'})
+        works = answer.status_code == 200 and answer.json().get('site') == 'BrieflyAI'
+    except (requests.RequestException, ValueError, AttributeError):
+        works = False
+    if works != _main_address['works']:
+        app.logger.info(f"{MAIN_ADDRESS} {'answers: sending visitors of the technical address there' if works else 'does not answer: serving them here'}.")
+    _main_address['works'] = works
+
+
+@app.before_request
+def send_to_main_address():
+    if (_main_address['works'] and request.method in ('GET', 'HEAD') and request.path != '/healthz'
+            and request.host.split(':')[0].endswith('.onrender.com')):
+        # Not a permanent redirect: browsers remember those, also when the real address is down.
+        answer = redirect(f"https://{MAIN_ADDRESS}{request.full_path.rstrip('?')}", code=302)
+        answer.headers['Cache-Control'] = 'no-store'
+        return answer
 
 
 # --- Security headers -------------------------------------------------------
@@ -965,7 +1067,7 @@ def _cleanup_worker():
 @app.before_request
 def schedule_cleanup():
     """At most once an hour, check in the background whether a daily clean up is due."""
-    if time.time() - _cleanup_state['checked_at'] < 3600 or app.config.get('TESTING'):
+    if time.time() - _cleanup_state['checked_at'] < 3600 or app.config.get('TESTING') or database_is_away():
         return
     with _cleanup_lock:
         if _cleanup_state['running'] or time.time() - _cleanup_state['checked_at'] < 3600:
@@ -1051,11 +1153,15 @@ def init_db():
             db.create_all()
             app.logger.info("db.create_all() executed successfully. Tables should be ready or already exist.")
         except Exception as e:
+            if database_is_away():
+                app.logger.warning("Starting without the database. The tables are checked when it is back.")
+                return
             app.logger.error(f"Error during db.create_all(): {e}", exc_info=True)
         if 'supabase.' in str(db.engine.url):
             lock_down_public_tables()
         if LEGACY_DATABASE_URI:
             import_legacy_database()  # raises on failure so we never serve an empty database
+        DATABASE['ready'] = True
         app.logger.info("--- End of Database Initialization (init_db) ---")
 
 # ==============================================================================
@@ -1653,6 +1759,25 @@ def _discussed_ids():
     return _discussed_cache['ids']
 
 
+def _comment_thread(where):
+    """(comments that start a thread, reactions by comment id, number of comments) for one story."""
+    thread = (Comment.query.options(joinedload(Comment.author)).filter_by(**where)
+              .order_by(Comment.timestamp.asc()).all())
+    ids = [c.id for c in thread]
+    data = {i: {'reactions': {}, 'user_reaction': None} for i in ids}
+    if ids:
+        for c_id, emoji, count in (db.session.query(
+                CommentVote.comment_id, CommentVote.vote_emoji, func.count(CommentVote.vote_emoji))
+                .filter(CommentVote.comment_id.in_(ids))
+                .group_by(CommentVote.comment_id, CommentVote.vote_emoji).all()):
+            data[c_id]['reactions'][emoji] = count
+        if session.get('user_id'):
+            for vote in CommentVote.query.filter(CommentVote.comment_id.in_(ids),
+                                                 CommentVote.user_id == session['user_id']).all():
+                data[vote.comment_id]['user_reaction'] = vote.vote_emoji
+    return [c for c in thread if c.parent_id is None], data, len(thread)
+
+
 @app.route('/article/<article_hash_id>')
 @page_cache(120)
 def article_detail(article_hash_id):
@@ -1678,26 +1803,14 @@ def article_detail(article_hash_id):
         if not article_data.get('groq_summary'):
             g.page_seconds = 15  # the summary is about to be written; do not keep the page without it
 
-    comment_data, comments_for_template, total_comment_count = {}, [], 0
+    comments_for_template, comment_data, total_comment_count = [], {}, 0
     if is_community_article or session.get('user_id') or article_hash_id in _discussed_ids():
-        base = Comment.query.options(joinedload(Comment.author))
-        base = (base.filter_by(community_article_id=article_data.id) if is_community_article
-                else base.filter_by(api_article_hash_id=article_hash_id))
-        thread = base.order_by(Comment.timestamp.asc()).all()
-        total_comment_count = len(thread)
-        ids = [c.id for c in thread]
-        if ids:
-            comment_data = {i: {'reactions': {}, 'user_reaction': None} for i in ids}
-            for c_id, emoji, count in (db.session.query(
-                    CommentVote.comment_id, CommentVote.vote_emoji, func.count(CommentVote.vote_emoji))
-                    .filter(CommentVote.comment_id.in_(ids))
-                    .group_by(CommentVote.comment_id, CommentVote.vote_emoji).all()):
-                comment_data[c_id]['reactions'][emoji] = count
-            if session.get('user_id'):
-                for vote in CommentVote.query.filter(CommentVote.comment_id.in_(ids),
-                                                     CommentVote.user_id == session['user_id']).all():
-                    comment_data[vote.comment_id]['user_reaction'] = vote.vote_emoji
-        comments_for_template = [c for c in thread if c.parent_id is None]
+        try:
+            comments_for_template, comment_data, total_comment_count = _comment_thread(
+                {'community_article_id': article_data.id} if is_community_article else {'api_article_hash_id': article_hash_id})
+        except DATABASE_TROUBLE:
+            db.session.rollback()
+            g.page_seconds = 15  # show the story now, and its comments when the database is back
 
     return render_template("story.html",
                            article=article_data,
@@ -2392,7 +2505,7 @@ _LANDING_SOURCE_LABELS = (
     ('economictimes', 'The Economic Times'),
     ('livemint', 'Mint'),
 )
-LANDING_TAGLINE = "You don't need every word of every story. You need what happened, in plain words, and a link to the rest."
+LANDING_TAGLINE = "You don’t need every word of every story. You need what happened, in plain words, and a link to the rest."
 LANDING_OG_IMAGE = 'og-welcome.jpg'
 
 
@@ -2423,7 +2536,7 @@ def _landing_faqs(sources_sentence):
                  if sources_sentence else "From the public news feeds of major Indian newsrooms. ")
     return [
         {"q": "Is BrieflyAI free?",
-         "a": "Yes. Every story and every summary is free to read, and you don't need an account or a card."},
+         "a": "Yes. Every story and every summary is free to read, and you don’t need an account or a card."},
         {"q": "Who writes the summaries?",
          "a": "A large language model writes them from the text of each article. It is told to stay neutral, open with "
               "the most important fact, keep the summary under 60 words and list three or four takeaways."},
@@ -2564,6 +2677,21 @@ def profile():
 
 @app.errorhandler(404)
 def page_not_found(e): return render_template("404.html"), 404
+DATABASE_RESTING = "Accounts, comments and saved stories are resting for a few minutes. Reading works as usual."
+
+
+def database_does_not_answer(e):
+    db.session.rollback()
+    app.logger.warning(f"{request.method} {request.path} needs the database: {(str(e).splitlines() or [''])[0][:200]}")
+    if _wants_json():
+        return jsonify({"success": False, "error": DATABASE_RESTING}), 503, {'Retry-After': '60'}
+    return render_template("500.html", resting=True), 503, {'Retry-After': '60'}
+
+
+for trouble in DATABASE_TROUBLE:
+    app.register_error_handler(trouble, database_does_not_answer)
+
+
 @app.errorhandler(500)
 def internal_server_error(e): db.session.rollback(); app.logger.error(f"500 error at {request.url}: {e}", exc_info=True); return render_template("500.html"), 500
 
@@ -2789,6 +2917,7 @@ def admin_fix_summary(article_hash_id, action):
     row = ArticleAnalysis.query.filter_by(article_hash_id=article_hash_id).first_or_404()
     row.groq_summary, row.groq_takeaways = None, (REMOVED_SUMMARY if action == 'remove' else None)
     db.session.commit()
+    (_taken_down_here.add if action == 'remove' else _taken_down_here.discard)(article_hash_id)
     story = MASTER_ARTICLE_STORE.get(article_hash_id)
     if story:
         story['groq_summary'] = story['groq_takeaways'] = None
@@ -2905,7 +3034,7 @@ def robots_txt():
 
 # --- Traffic meter ----------------------------------------------------------------------------
 BANDWIDTH_LIMIT_GB = float(os.environ.get('BANDWIDTH_LIMIT_GB') or 5)  # Render's free (Hobby) plan; 0 turns this off
-_TEXT_SHRINK = 0.21  # text leaves Render compressed; measured on this site's own pages
+_TEXT_SHRINK = 0.21  # Render compresses text on its way out and counts the smaller size (measured 23 December 2026)
 
 
 class _Traffic:
@@ -3281,6 +3410,9 @@ def delete_account():
     return redirect(url_for('index'))
 
 
+_waiting_summaries = OrderedDict()
+
+
 def load_persisted_analysis(article_hash_id):
     """Return previously generated AI analysis for an article, or None."""
     try:
@@ -3295,8 +3427,9 @@ def load_persisted_analysis(article_hash_id):
                 takeaways = None
         return {"groq_summary": row.groq_summary, "groq_takeaways": takeaways, "error": None}
     except Exception as e:
+        db.session.rollback()
         app.logger.warning(f"Could not read persisted analysis for {article_hash_id}: {e}")
-        return None
+        return _waiting_summaries.get(article_hash_id)
 
 
 def save_persisted_analysis(article_hash_id, analysis):
@@ -3320,6 +3453,18 @@ def save_persisted_analysis(article_hash_id, analysis):
     except Exception as e:
         db.session.rollback()
         app.logger.warning(f"Could not persist analysis for {article_hash_id}: {e}")
+        if isinstance(e, DATABASE_TROUBLE):  # kept here until the database is back
+            _waiting_summaries[article_hash_id] = analysis
+            while len(_waiting_summaries) > 500:
+                _waiting_summaries.popitem(last=False)
+
+
+def store_waiting_summaries():
+    """Summaries written while the database was away go in as soon as it is back."""
+    for article_hash_id in list(_waiting_summaries):
+        if database_is_away():
+            return
+        save_persisted_analysis(article_hash_id, _waiting_summaries.pop(article_hash_id))
 
 
 # ==============================================================================
@@ -3719,6 +3864,7 @@ def _load_latest_from_db():
                                            StoredArticle.source_name.in_(_followed_sources()))
                 .order_by(StoredArticle.published_at.desc()).limit(LATEST_KEEP).all())
     except Exception as e:
+        db.session.rollback()
         app.logger.warning(f"Could not load stored stories: {e}")
         return
     if rows and not NEWS.articles:
@@ -3751,6 +3897,7 @@ def find_article(article_hash_id):
     try:
         row = StoredArticle.query.filter_by(article_hash_id=article_hash_id).first()
     except Exception:
+        db.session.rollback()
         return None
     if not row:
         return None
@@ -3769,7 +3916,8 @@ def stored_articles_between(start_utc, end_utc, limit=120):
     except Exception as e:
         db.session.rollback()
         app.logger.warning(f"Stored story lookup failed: {e}")
-        return []
+        first, last = start_utc.isoformat(), end_utc.isoformat()
+        return [a for a in latest_articles() if first <= a['publishedAt'] <= last][:limit]
 
 
 def _ist_day_bounds(day):
@@ -4021,12 +4169,15 @@ def search_stored_articles(query_str, limit=90):
     except Exception as e:
         db.session.rollback()
         app.logger.warning(f"Stored story search failed: {e}")
-        return []
+        return [a for a in latest_articles()
+                if all(t in f"{a['title']} {a.get('description') or ''}".lower() for t in terms)][:limit]
 
 
 # --- Daily budgets for paid services --------------------------------------------------
-# Counters live in the database (AppMeta), so restarts and deploys cannot reset them.
+# Counters live in the database (AppMeta), so restarts and deploys cannot reset them, and in memory,
+# so the limits also hold while the database is away.
 _budget_lock = threading.Lock()
+_budget_here = {}
 SCRAPER_DAILY_BUDGET = int(os.environ.get('SCRAPER_DAILY_BUDGET', '25'))      # free plan: 1,000/month
 PREGEN_DAILY_BUDGET = int(os.environ.get('PREGEN_DAILY_BUDGET', '150'))       # summaries made ahead of time
 # How much of that budget may be used by each hour after it resets (midnight UTC, 5:30 am in India):
@@ -4049,8 +4200,13 @@ def _today_key():
 
 
 def budget_used(name):
-    usage = _meta_get(f'budget_{name}') or {}
-    return usage.get('count', 0) if usage.get('date') == _today_key() else 0
+    try:
+        stored = _meta_get(f'budget_{name}') or {}
+    except Exception:
+        db.session.rollback()
+        stored = {}
+    return max((usage.get('count', 0) for usage in (stored, _budget_here.get(name) or {})
+                if usage.get('date') == _today_key()), default=0)
 
 
 def budget_take(name, limit):
@@ -4059,19 +4215,15 @@ def budget_take(name, limit):
         with app.app_context():
             return budget_take(name, limit)
     with _budget_lock:
+        used = budget_used(name)
+        if used >= limit:
+            return False
+        _budget_here[name] = {'date': _today_key(), 'count': used + 1}
         try:
-            usage = _meta_get(f'budget_{name}') or {}
-            if usage.get('date') != _today_key():
-                usage = {'date': _today_key(), 'count': 0}
-            if usage['count'] >= limit:
-                return False
-            usage['count'] += 1
-            _meta_set(f'budget_{name}', usage)
-            return True
-        except Exception as e:
+            _meta_set(f'budget_{name}', _budget_here[name])
+        except Exception:
             db.session.rollback()
-            app.logger.warning(f"Budget check for {name} failed, allowing the call: {e}")
-            return True
+        return True
 
 
 def api_usage_report():
@@ -4126,14 +4278,23 @@ class _GroqLanes:
     def _load(self):
         if self.loaded:
             return
+        try:
+            saved = _meta_get('ai_usage') or {}
+        except Exception:
+            db.session.rollback()
+            return  # the database is away; count from here and add the rest when it is back
         self.loaded = True
-        saved = _meta_get('ai_usage') or {}
         for lane in self.lanes():
             entry = saved.get(self.name(lane))
             if entry and entry.get('date') == _today_key():
-                self.day[lane] = dict(entry)
+                mine = self.day.get(lane) or {}
+                mine = mine if mine.get('date') == _today_key() else {}
+                self.day[lane] = {**entry, 'requests': entry.get('requests', 0) + mine.get('requests', 0),
+                                  'tokens': entry.get('tokens', 0) + mine.get('tokens', 0)}
 
     def _save(self):
+        if not self.loaded:
+            return  # never write over counts that could not be read yet
         try:
             _meta_set('ai_usage', {self.name(l): v for l, v in self.day.items()})
         except Exception as e:
@@ -4440,6 +4601,21 @@ def cached_analysis(article_hash_id):
     return persisted
 
 
+_taken_down_here = set()
+
+
+def _taken_down(article_hash_id):
+    """Did an admin remove this summary for good? Remembered here too, for when the database is away."""
+    if article_hash_id not in _taken_down_here:
+        try:
+            if (db.session.query(ArticleAnalysis.id)
+                    .filter_by(article_hash_id=article_hash_id, groq_takeaways=REMOVED_SUMMARY).first()):
+                _taken_down_here.add(article_hash_id)
+        except Exception:
+            db.session.rollback()
+    return article_hash_id in _taken_down_here
+
+
 def summarize_article(article, background=False, wait=True, asked_for=True):
     """
     Returns (analysis, status). status: 'ready', 'busy' (someone else is on it or every
@@ -4456,8 +4632,8 @@ def summarize_article(article, background=False, wait=True, asked_for=True):
         found = cached_analysis(hash_id)
         if found:
             return found, 'ready'
-        if (db.session.query(ArticleAnalysis.id).filter_by(article_hash_id=hash_id, groq_takeaways=REMOVED_SUMMARY).first()):
-            return None, 'unavailable'  # an admin took it down
+        if _taken_down(hash_id):
+            return None, 'unavailable'
         # A story nobody asked for yet is only tried the free way. If that fails, the note is kept
         # under its own name so that a reader who opens the story still gets the full attempt.
         note = hash_id if asked_for else f'free:{hash_id}'
@@ -4534,7 +4710,7 @@ def summarize_backlog(max_items=1):
     for art, requested in candidates:
         if made >= max_items:
             break
-        if art['id'] in done_ids:
+        if art['id'] in done_ids or art.get('groq_summary'):
             with _summary_queue_lock:
                 _summary_queue.pop(art['id'], None)
             continue
@@ -4628,6 +4804,8 @@ def _hold_worker_lease():
         return True
     except Exception as e:
         db.session.rollback()
+        if database_is_away():  # nobody to ask; on one process (the normal setup) there is nobody else either
+            return os.environ.get('WEB_CONCURRENCY', '1').strip() in ('', '1')
         app.logger.warning(f"Worker lease check failed: {e}")
         return False
 
@@ -4662,15 +4840,20 @@ def _worker_loop():
     while True:
         _worker_state['beat'] = time.time()
         stay_awake()
+        check_main_address()
         try:
             with app.app_context():
                 # Feeds are free, so every process keeps its own list fresh; the AI jobs
                 # (which spend the shared Groq allowance) run in one process only.
                 if time.time() - NEWS.refreshed_at > RSS_REFRESH_SECONDS:
                     refresh_news()
+                if not DATABASE['ready'] and database_answers():
+                    init_db()  # it was away when the site started
                 if _hold_worker_lease():
-                    clear_broken_summaries()
-                    refresh_synthesis()
+                    if not database_is_away():
+                        store_waiting_summaries()
+                        clear_broken_summaries()
+                        refresh_synthesis()
                     summarize_backlog(max_items=int(os.environ.get('PREGEN_PER_TICK', '1')))
                 TRAFFIC.flush(min_gap=60)
         except Exception as e:
@@ -4848,17 +5031,18 @@ def latest_stamp():
 @app.route('/healthz')
 def health_check():
     """Liveness/readiness probe for the host platform."""
-    status = {"status": "ok", "time": datetime.now(timezone.utc).isoformat()}
+    status = {"status": "ok", "site": "BrieflyAI", "time": datetime.now(timezone.utc).isoformat()}
     code = 200
     try:
         db.session.execute(db.text('SELECT 1'))
         status["database"] = "ok"
     except Exception as e:
+        # The news goes on without the database, so the host must not restart the site for this.
         db.session.rollback()
-        app.logger.error(f"Health check DB failure: {e}")
         status["status"] = "degraded"
-        status["database"] = "error"
-        code = 503
+        status["database"] = "away" if database_is_away() else "error"
+        if not NEWS.articles:
+            code = 503
     status["ai"] = "ok" if groq_client else "disabled"
     status["version"] = (os.environ.get('RENDER_GIT_COMMIT') or 'local')[:7]
     status["caches"] = {

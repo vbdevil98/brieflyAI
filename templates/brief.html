@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Today's Brief: India's News in {{ stories|length or 10 }} Stories | BrieflyAI{% endblock %}
-{% block meta_description %}The day's biggest stories from India and the world, one screen each, in about {{ minutes }} minutes. Read it or listen to it, then you're done.{% endblock %}
+{% block title %}Today’s Brief: India’s News in {{ (stories|length ~ ' Stories') if stories|length > 1 else 'Short' }} | BrieflyAI{% endblock %}
+{% block meta_description %}The day’s biggest stories from India and the world, one screen each, in about {{ minutes }} minute{{ 's' if minutes != 1 }}. Read it or listen to it, then you’re done.{% endblock %}
 {% block canonical_url %}{{ url_for('brief', _external=True) }}{% endblock %}
 {% block robots_meta %}{% if not stories %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
 {% block head_extra %}
@@ -16,7 +16,7 @@
 {% block shell %}
 <a class="skip" href="#deck">Skip to the first story</a>
 <header class="deck-top">
-  <p id="where" aria-live="polite">Today's brief</p>
+  <p id="where" aria-live="polite">Today’s brief</p>
   <a class="icon-btn" href="{{ url_for('index') }}" data-back-link aria-label="Close the brief">{{ icon('x') }}</a>
   {% if stories %}
   <nav class="steps" aria-label="Stories in this brief">
@@ -26,7 +26,7 @@
   {% endif %}
 </header>
 <main class="deck" id="deck" tabindex="-1">
-  <h1 class="sr">Today's brief, {{ today_label }}</h1>
+  <h1 class="sr">Today’s brief, {{ today_label }}</h1>
   {% for a in stories %}
   {% set c = a.publishedAt|clock %}
   <article class="slide{{ '' if a.urlToImage else ' no-photo' }}" id="s{{ loop.index }}" data-topic="{{ a.topic or '' }}">
@@ -44,7 +44,7 @@
     <div class="slide-photo"><img src="{{ asset('landing/darjeeling-1200.webp') }}" alt="" width="1200" height="792" loading="lazy" decoding="async"></div>
     <div class="slide-text">
       {% if stories %}
-      <h2 class="h2">You're up to date</h2>
+      <h2 class="h2">You’re up to date</h2>
       <p class="lede" style="margin-top:12px">That was the news that mattered most on {{ today_label }}. The brief changes as the day does, so come back this evening or tomorrow.</p>
       <div class="cta">
         <a class="btn btn-solid" href="{{ url_for('index') }}">See all top stories</a>
@@ -52,7 +52,7 @@
         <button class="btn btn-glass" type="button" data-restart>Start again</button>
       </div>
       {% else %}
-      <h2 class="h2">Today's brief is being written</h2>
+      <h2 class="h2">Today’s brief is being written</h2>
       <p class="lede" style="margin-top:12px">The first summaries of the day are on their way. Until then, the top stories are ready to read.</p>
       <div class="cta"><a class="btn btn-solid" href="{{ url_for('index') }}">See top stories</a></div>
       {% endif %}

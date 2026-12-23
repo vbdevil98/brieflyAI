@@ -56,7 +56,7 @@
 <div class="empty">
   <h1 class="h2">This story is no longer here</h1>
   <p>We keep stories for {{ story_days }} days. This one has passed that, or the address is not quite right.</p>
-  <div class="cta" style="margin:0"><a class="btn btn-solid" href="{{ url_for('index') }}">See today's top stories</a><a class="plain-link" href="{{ url_for('brief') }}">Read today's brief</a></div>
+  <div class="cta" style="margin:0"><a class="btn btn-solid" href="{{ url_for('index') }}">See today’s top stories</a><a class="plain-link" href="{{ url_for('brief') }}">Read today’s brief</a></div>
 </div>
 {% else %}
 {% set comm = is_community_article %}
@@ -197,7 +197,7 @@
   {% with slot=ad_slots.get('article') %}{% include "_ad.html" %}{% endwith %}
   <a class="promo rise" href="{{ url_for('brief') }}">
     <img src="{{ asset('landing/darjeeling-1200.webp') }}" alt="" width="1200" height="792" loading="lazy" decoding="async">
-    <span class="h3">Today’s brief</span><span>The day's ten biggest stories, one screen each.</span><b class="btn btn-glass">{{ icon('play-fill', True) }}Play the brief</b>
+    <span class="h3">Today’s brief</span><span>The day’s ten biggest stories, one screen each.</span><b class="btn btn-glass">{{ icon('play-fill', True) }}Play the brief</b>
   </a>
 </aside>
 </div>

@@ -1,11 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Something broke | BrieflyAI{% endblock %}
+{% block title %}{{ 'Back in a few minutes' if resting else 'Something broke' }} | BrieflyAI{% endblock %}
 {% block robots_meta %}<meta name="robots" content="noindex">{% endblock %}
 {% block canonical_url %}{{ url_for('index', _external=True) }}{% endblock %}
 {% block content %}
 <div class="empty">
+  {% if resting %}
+  <h1 class="h1">This part is back in a few minutes</h1>
+  <p class="lede">Accounts, comments and saved stories are resting. Nothing is lost, and the news with its summaries works as usual.</p>
+  {% else %}
   <h1 class="h1">Something broke on our side</h1>
   <p class="lede">It is not you. The problem has been written down for us to look at. Try again in a minute, or carry on with the news.</p>
-  <p class="cta" style="margin:0"><a class="btn btn-solid" href="{{ url_for('index') }}">See today's top stories</a><a class="plain-link" href="">Try this page again</a></p>
+  {% endif %}
+  <p class="cta" style="margin:0"><a class="btn btn-solid" href="{{ url_for('index') }}">See today’s top stories</a><a class="plain-link" href="">Try this page again</a></p>
 </div>
 {% endblock %}
