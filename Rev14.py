@@ -24,10 +24,13 @@ from markupsafe import Markup
 import nltk
 import requests
 from flask import (Flask, render_template, url_for, redirect, request, jsonify, session, flash,
-                   has_app_context)
+                   has_app_context, has_request_context)
 from flask_sqlalchemy import SQLAlchemy
+from flask_sqlalchemy.session import Session as FlaskSession
 from sqlalchemy import func, case
-from sqlalchemy.exc import InterfaceError, OperationalError, PendingRollbackError, TimeoutError as PoolTimeoutError
+from sqlalchemy import event
+from sqlalchemy.pool import Pool
+from sqlalchemy.exc import DisconnectionError, InterfaceError, OperationalError, PendingRollbackError, TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import joinedload
 from newspaper import Article, Config
 from dotenv import load_dotenv
@@ -395,6 +398,7 @@ if using_postgres_flag:
     # Stay well inside the free connection limits of hosted Postgres poolers.
     app.config['SQLALCHEMY_ENGINE_OPTIONS'].update({
         'pool_size': 5, 'max_overflow': 5, 'pool_timeout': 10, 'creator': _open_database,
+        'pool_pre_ping': False, 'pool_use_lifo': True,  # see _ask_if_still_there
     })
     try:
         _open_database().close()
@@ -404,7 +408,44 @@ if using_postgres_flag:
         if re.search(r'password authentication failed|SASL authentication failed|wrong password', str(e), re.I):
             raise RuntimeError("The database refused its password. Check that SUPABASE_DB_PASSWORD or "
                                f"PRIMARY_DATABASE_URL was copied in full. {e}") from None
-db = SQLAlchemy(app) 
+
+
+class _Session(FlaskSession):
+    """
+    The site can run far from its database, where every trip takes a fifth of a second. Pages only look
+    things up, so they ask outside a transaction, which saves two trips on every page.
+    """
+    _reading = {}
+
+    def get_bind(self, *args, **kwargs):
+        engine = super().get_bind(*args, **kwargs)
+        if not (using_postgres_flag and has_request_context() and request.method in ('GET', 'HEAD')):
+            return engine
+        if id(engine) not in self._reading:
+            self._reading[id(engine)] = engine.execution_options(isolation_level='AUTOCOMMIT')
+        return self._reading[id(engine)]
+
+
+if using_postgres_flag:
+    @event.listens_for(Pool, 'connect')
+    @event.listens_for(Pool, 'checkin')
+    def _remember_when_used(connection, record, *_):
+        record.info['used_at'] = time.time()
+
+    @event.listens_for(Pool, 'checkout')
+    def _ask_if_still_there(connection, record, _):
+        """Hosted databases drop idle connections. Asking costs a trip, so only after a quiet minute."""
+        if time.time() - record.info.get('used_at', 0) < 45:
+            return
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute('SELECT 1')
+            connection.rollback()
+        except Exception as e:
+            raise DisconnectionError() from e
+
+
+db = SQLAlchemy(app, session_options={'class_': _Session})
 app.logger.info(f"SQLAlchemy instance created.")
 app.logger.info(f"--- End of Database Configuration ---")
 
@@ -1540,21 +1581,31 @@ _home_lock = threading.Lock()
 def _user_bookmark_ids():
     if 'user_id' not in session:
         return set()
-    try:
-        return {r[0] for r in db.session.query(BookmarkedArticle.article_hash_id)
-                .filter_by(user_id=session['user_id']).all()}
-    except Exception:
-        db.session.rollback()
-        return set()
+    if 'bookmark_ids' not in g:
+        try:
+            g.bookmark_ids = {r[0] for r in db.session.query(BookmarkedArticle.article_hash_id)
+                              .filter_by(user_id=session['user_id']).all()}
+        except Exception:
+            db.session.rollback()
+            g.bookmark_ids = set()
+    return g.bookmark_ids
+
+
+# Stories that had no saved summary when we last looked. New ones are written here, so they are in memory.
+_no_summary_saved = BoundedCache(max_entries=6000, ttl_seconds=600)
 
 
 def attach_summaries(items):
     """Put the saved AI summary on each news story that has one, with a single database query."""
-    missing = [a['id'] for a in items if isinstance(a, dict) and not a.get('groq_summary') and a.get('id')]
+    missing = [a['id'] for a in items if isinstance(a, dict) and not a.get('groq_summary') and a.get('id')
+               and not _no_summary_saved.get(a['id'])]
     if missing:
         try:
             rows = {r.article_hash_id: r for r in ArticleAnalysis.query.filter(
                 ArticleAnalysis.article_hash_id.in_(missing), ArticleAnalysis.groq_summary.isnot(None)).all()}
+            for hash_id in missing:
+                if hash_id not in rows:
+                    _no_summary_saved.set(hash_id, True)
         except Exception:
             db.session.rollback()
             rows = {}
@@ -2678,6 +2729,26 @@ def profile():
 @app.errorhandler(404)
 def page_not_found(e): return render_template("404.html"), 404
 DATABASE_RESTING = "Accounts, comments and saved stories are resting for a few minutes. Reading works as usual."
+ACCOUNTS_MOVING = "Accounts, comments and the newsletter open again soon. Reading works as usual."
+# Render's own disk is emptied at every restart. Without a real database an account made today would
+# be gone tomorrow, so nothing personal is accepted until one is connected.
+ACCOUNTS_OPEN = using_postgres_flag or os.environ.get('RENDER', '').lower() != 'true'
+PERSONAL_ENDPOINTS = {'login', 'register', 'google_auth', 'subscribe', 'post_article', 'share_testimonial',
+                      'add_comment', 'vote_comment', 'toggle_bookmark'}
+
+
+@app.before_request
+def accounts_are_moving():
+    if ACCOUNTS_OPEN or request.endpoint not in PERSONAL_ENDPOINTS:
+        return None
+    if _wants_json():
+        return jsonify({"success": False, "error": ACCOUNTS_MOVING}), 503, {'Retry-After': '86400'}
+    return render_template("500.html", moving=True), 503, {'Retry-After': '86400'}
+
+
+@app.context_processor
+def inject_accounts_open():
+    return {'accounts_open': ACCOUNTS_OPEN}
 
 
 def database_does_not_answer(e):
@@ -2986,10 +3057,19 @@ def is_crawler():
     return not agent or bool(_CRAWLER_RE.search(agent))
 
 
+# Programs that try every site for forgotten passwords and WordPress holes. The full "page not found"
+# is 15 KB, and they ask for hundreds of files at a time.
+_BREAK_IN_RE = re.compile(r'^/(?:wp-|wordpress|xmlrpc|cgi-bin|vendor/|phpmyadmin|pma/|actuator|server-status)'
+                          r'|/\.(?!well-known/)|\.(?:php\d?|aspx?|jsp|cgi|env|ya?ml|sql|bak|old|ini|conf|cfg|config|log|'
+                          r'sh|pem|key|gz|zip|tar|rar|7z)(?:\.[a-z]+)?/?$', re.I)
+
+
 @app.before_request
 def turn_away_unwelcome_crawlers():
     if request.path in ('/robots.txt', '/healthz', '/ads.txt'):
         return None
+    if _BREAK_IN_RE.search(request.path):
+        return Response('Not found\n', status=404, mimetype='text/plain')
     agent = request.headers.get('User-Agent', '')
     if not ALLOW_ALL_BOTS and _UNWELCOME_RE.search(agent):
         return Response('Automated copying is not permitted. See /robots.txt\n', status=403, mimetype='text/plain')
@@ -4849,6 +4929,7 @@ def _worker_loop():
                     refresh_news()
                 if not DATABASE['ready'] and database_answers():
                     init_db()  # it was away when the site started
+                attach_summaries(latest_articles())  # so that pages find them in memory
                 if _hold_worker_lease():
                     if not database_is_away():
                         store_waiting_summaries()

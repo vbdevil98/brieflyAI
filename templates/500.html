@@ -1,10 +1,13 @@
 {% extends "base.html" %}
-{% block title %}{{ 'Back in a few minutes' if resting else 'Something broke' }} | BrieflyAI{% endblock %}
+{% block title %}{{ 'Accounts open again soon' if moving else 'Back in a few minutes' if resting else 'Something broke' }} | BrieflyAI{% endblock %}
 {% block robots_meta %}<meta name="robots" content="noindex">{% endblock %}
 {% block canonical_url %}{{ url_for('index', _external=True) }}{% endblock %}
 {% block content %}
 <div class="empty">
-  {% if resting %}
+  {% if moving %}
+  <h1 class="h1">Accounts open again soon</h1>
+  <p class="lede">Sign in, comments, saved stories and the newsletter are moving to their new home. The news and its summaries work as usual, no account needed.</p>
+  {% elif resting %}
   <h1 class="h1">This part is back in a few minutes</h1>
   <p class="lede">Accounts, comments and saved stories are resting. Nothing is lost, and the news with its summaries works as usual.</p>
   {% else %}

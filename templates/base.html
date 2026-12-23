@@ -104,12 +104,14 @@
           {% for label, icon, url in social_profiles %}<li><a href="{{ url }}" rel="noopener me" target="_blank">{{ label }}</a></li>{% endfor %}
         </ul>
       </nav>
+      {% if accounts_open %}
       <form action="{{ url_for('subscribe') }}" method="post" data-check>
         <h2><label for="join">The morning email</label></h2>
         <p>Not running yet. Leave your address and you get the first one.</p>
         {% if token %}<input type="hidden" name="csrf_token" value="{{ token }}">{% endif %}
         <div class="join"><input class="input" id="join" name="email" type="email" placeholder="you@example.com" autocomplete="email" required><button class="btn btn-solid" type="submit">Join</button></div>
       </form>
+      {% endif %}
     </div>
     <div class="foot-end"><span>&copy; {{ current_year }} BrieflyAI. Made in India.</span><span>Photos of India around 1890 from the Library of Congress. This one is Bombay harbour.</span><button class="text-btn only-wide" type="button" data-open="keys">Keyboard shortcuts</button></div>
   </div>
