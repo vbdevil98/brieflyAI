@@ -17,13 +17,14 @@
     if (!box) { return; }
     var words = $('p', box), tries = 0;
     function show(a) {
-      var p = document.createElement('p'), key = document.createElement('mark'), rest = document.createElement('span'), list = document.createElement('ul');
+      var p = document.createElement('p'), key = document.createElement('mark'), rest = document.createElement('span'), list = document.createElement('ul'), head = document.createElement('h3');
       p.className = 'answer sweep'; key.textContent = a.key_fact || a.groq_summary; p.appendChild(key);
       if (a.rest) { rest.className = 'rest'; rest.textContent = ' ' + a.rest; p.appendChild(rest); }
       list.className = 'takes';
-      (a.groq_takeaways || []).forEach(function (t) { var li = document.createElement('li'); li.textContent = String(t); list.appendChild(li); });
+      head.className = 'takes-title'; head.textContent = 'Key takeaways';
+      (a.groq_takeaways || []).forEach(function (t) { var li = document.createElement('li'), words = document.createElement('span'); words.textContent = String(t); li.appendChild(B.icon('check-circle-fill')); li.appendChild(words); list.appendChild(li); });
       var blurb = $('#blurb'); if (blurb) { blurb.remove(); }
-      box.replaceWith(p); if (list.children.length) { p.after(list); }
+      box.replaceWith(p); if (list.children.length) { p.after(head, list); }
       var by = $('#by-ai'); if (by) { by.hidden = false; }
     }
     function stop(text) { $$('.writing-bar', box).forEach(function (b) { b.remove(); }); words.textContent = text; }
@@ -54,6 +55,30 @@
       speechSynthesis.cancel(); speechSynthesis.speak(u); set(true);
     });
     addEventListener('pagehide', function () { speechSynthesis.cancel(); });
+  })();
+
+  /* --- Share as a picture: drawn on the phone itself, only when asked for --- */
+  (function () {
+    var open = $('[data-picture]'), box = $('#picture'); if (!open || !box) { return; }
+    var canvas = $('canvas', box), send = $('[data-send]', box), keep = $('[data-keep]', box), file = null;
+    open.addEventListener('click', function () {
+      var fact = $('.answer mark');
+      if (!fact) { B.say('The summary is not ready yet. Try again in a few seconds.'); return; }
+      open.setAttribute('aria-busy', 'true');
+      var ready = B.picture ? Promise.resolve() : new Promise(function (ok, no) { var s = document.createElement('script'); s.src = open.dataset.script; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      ready.then(function () { return B.picture(canvas, { title: $('h1').textContent.trim(), fact: fact.textContent.trim(), source: story.dataset.source, photo: open.dataset.photoUrl }); })
+        .then(function (blob) {
+          file = new File([blob], 'BrieflyAI story.jpg', { type: 'image/jpeg' });
+          send.hidden = !(navigator.canShare && navigator.canShare({ files: [file] }));
+          keep.className = 'btn ' + (send.hidden ? 'btn-solid' : 'btn-soft'); box.showModal();
+        }).catch(function () { B.say('The picture could not be made. Check your connection and try again.'); })
+        .finally(function () { open.removeAttribute('aria-busy'); });
+    });
+    send.addEventListener('click', function () { navigator.share({ files: [file] }).then(function () { box.close(); }).catch(function () { /* closed */ }); });
+    keep.addEventListener('click', function () {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000); B.say('Picture saved.', 3);
+    });
   })();
 
   /* --- Text size, share, print, reading progress --- */
