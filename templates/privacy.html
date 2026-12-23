@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Privacy Policy | BrieflyAI{% endblock %}
+{% block meta_description %}What BrieflyAI collects when you read, sign in, comment or subscribe, how it is used, and the choices you have about your data.{% endblock %}
+{% block content %}
+<div class="doc">
+  <nav class="toc" aria-label="On this page">
+    <a href="#short">The short version</a><a href="#reading">When you read</a><a href="#account">When you have an account</a><a href="#services">Services we use</a>{% if adsense_client or ga_measurement_id %}<a href="#ads">Ads and analytics</a>{% endif %}<a href="#device">On your device</a><a href="#choices">Your choices</a><a href="#changes">Changes and contact</a>
+  </nav>
+  <article class="doc-text">
+    <h1 class="h1">Privacy policy</h1>
+    <p class="quiet" style="margin-top:12px">Last updated {{ privacy_updated }}</p>
+
+    <h2 id="short">The short version</h2>
+    <ul>
+      <li>You can read everything without telling us who you are.</li>
+      <li>An account holds only what you type into it, and you can download or delete it yourself at any time.</li>
+      <li>We do not sell your personal information.</li>
+      {% if adsense_client or ga_measurement_id %}<li>Google {% if adsense_client and ga_measurement_id %}may show ads and counts visits{% elif adsense_client %}may show ads{% else %}counts visits{% endif %} here, and uses its own cookies for that.</li>{% endif %}
+    </ul>
+
+    <h2 id="reading">When you read</h2>
+    <p>For each story we keep one number: how many times it was opened. It is not connected to you. We do not keep a history of what any reader looked at.</p>
+    <p>Our servers see your internet address (IP address), as every website does. We use it in memory for a short time to stop abuse, such as somebody guessing passwords. Technical logs, which can include internet addresses, are kept by our hosting company for a limited time.</p>
+    <p>Photos load straight from the newsrooms that took them, so their servers see your internet address too. The same happens when you open an original report.</p>
+
+    <h2 id="account">When you have an account</h2>
+    <p>We keep your name, your username, your password in scrambled form that nobody can read back, and the date you joined. We also keep what you do on purpose: stories you save, comments, reactions, posts, reports and notes about BrieflyAI.</p>
+    <p>Your name, username, posts and comments can be seen by everyone. Reactions show only as numbers. Your saved stories can be seen only by you.</p>
+    {% if google_client_id %}<p>If you sign in with Google, Google tells us your name, your email address and an account number. We use them only to create your account and sign you in. We never receive your Google password, and we cannot see your contacts, files or anything else. You can disconnect Google on your account page if your account also has a password.</p>{% endif %}
+    <p>If you leave your email address for the morning email, we keep it for that and nothing else. Write to us and we remove it.</p>
+
+    <h2 id="services">Services we use</h2>
+    <ul>
+      <li><b>Render</b> runs the website.</li>
+      <li><b>{{ database_name }}</b> stores the stories, accounts and comments.</li>
+      <li><b>Groq</b> runs the AI that writes summaries. It receives the text of news articles. If you post to the Community Hub, it also receives your post, to write its summary. It never receives your name, username or email address.</li>
+      <li><b>ScraperAPI</b> fetches some articles for us. It receives the address of the article and nothing about you.</li>
+    </ul>
+
+    {% if adsense_client or ga_measurement_id %}
+    <h2 id="ads">Ads and analytics</h2>
+    {% if adsense_client %}
+    <p>BrieflyAI may show ads from Google AdSense to pay its costs. Google and its partners use cookies to choose ads based on your visits to this and other websites. You can switch off personalised ads in <a href="https://adssettings.google.com" target="_blank" rel="noopener">Google's ad settings</a>, and those of many other companies at <a href="https://www.aboutads.info" target="_blank" rel="noopener">aboutads.info</a>. Google explains more on <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">how it uses information from sites that use its services</a>.</p>
+    <p>Where the law asks for it, for example in the European Economic Area, the United Kingdom and Switzerland, you are asked before personalised ads are shown.</p>
+    {% endif %}
+    {% if ga_measurement_id %}
+    <p>Google Analytics counts visits and shows us which pages are read. It sets its own cookies and does not tell us who you are. You can block it with <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener">Google's browser add on</a>.</p>
+    {% endif %}
+    {% endif %}
+
+    <h2 id="device">On your device</h2>
+    <p>BrieflyAI itself sets two cookies: one keeps you signed in, one remembers whether you chose the light or the dark theme. Your browser also keeps your text size, unfinished posts, the last few stories you opened and pages for reading offline. Those stay on your device and are never sent to us.</p>
+
+    <h2 id="choices">Your choices</h2>
+    <ul>
+      <li>Download everything in your account, or delete it for good, on your <a href="{{ url_for('profile') }}">account page</a>. Deleting is immediate.</li>
+      <li>Edit or delete any comment you wrote, on the story itself.</li>
+      <li>Ask us what we hold about you, or ask us to correct or remove it, at <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</li>
+    </ul>
+    <p>Copies of the database kept for safety can hold deleted details for a while longer. They are kept private and are used only to repair the site.</p>
+
+    <h2 id="changes">Changes and contact</h2>
+    <p>When this policy changes, the new version and its date appear on this page.</p>
+    <p>Questions? Write to <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+  </article>
+</div>
+{% endblock %}

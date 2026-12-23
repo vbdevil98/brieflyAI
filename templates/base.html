@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#181818" media="(prefers-color-scheme: dark)">
+<script>(function(d){try{var c=/(?:^|; )darkMode=(\w+)/.exec(document.cookie);d.dataset.theme=c?(c[1]==='enabled'?'dark':'light'):(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}})(document.documentElement)</script>
+{% set token = csrf_token() %}
+{% if token %}<meta name="csrf-token" content="{{ token }}">{% endif %}
+<title>{% block title %}BrieflyAI{% endblock %}</title>
+{% block meta %}
+<meta name="description" content="{% block meta_description %}Today's top India news in 60-word AI summaries with key takeaways, from trusted newsrooms. Free to read on BrieflyAI.{% endblock %}">
+{% block robots_meta %}{% endblock %}
+<link rel="canonical" href="{% block canonical_url %}{{ request.base_url }}{% endblock %}">
+<meta property="og:site_name" content="BrieflyAI">
+<meta property="og:type" content="{% block og_type %}website{% endblock %}">
+<meta property="og:title" content="{% block og_title %}{{ self.title()|trim }}{% endblock %}">
+<meta property="og:description" content="{% block og_description %}{{ self.meta_description()|trim }}{% endblock %}">
+<meta property="og:url" content="{% block og_url %}{{ self.canonical_url()|trim }}{% endblock %}">
+{% block og_image %}<meta property="og:image" content="{{ url_for('static', filename='og-welcome.jpg', _external=True) }}">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">{% endblock %}
+<meta name="twitter:card" content="summary_large_image">
+{% endblock %}
+<link rel="preload" href="{{ asset('fonts/manrope.woff2') }}" as="font" type="font/woff2" crossorigin>
+<style>@font-face{font-family:Manrope;src:url({{ asset('fonts/manrope.woff2') }}) format("woff2");font-weight:400 700;font-display:swap}@font-face{font-family:"Manrope Fallback";src:local("Arial"),local("Roboto");size-adjust:105.7%;ascent-override:100.9%;descent-override:28.4%;line-gap-override:0%}</style>
+<link rel="stylesheet" href="{{ asset('app.css') }}">
+<link rel="manifest" href="{{ url_for('web_manifest') }}">
+<link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
+<link rel="icon" href="{{ url_for('app_icon', size=192, v=4) }}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+<link rel="alternate" type="application/rss+xml" title="BrieflyAI: India news in short" href="{{ url_for('rss_feed') }}">
+{% if adsense_client %}<meta name="google-adsense-account" content="{{ adsense_client }}">{% endif %}
+{% if ads_on_page %}<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ adsense_client }}" crossorigin="anonymous"></script>{% endif %}
+{% block head_extra %}{% endblock %}
+</head>
+<body{% block body_attrs %}{% endblock %} data-icons="{{ asset('icons.svg') }}"{% if ga_measurement_id %} data-ga="{{ ga_measurement_id }}"{% endif %}>
+{% block shell %}
+<a class="skip" href="#main">Skip to the page</a>
+{% block header %}
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="{{ url_for('index') }}">{{ logo }}BrieflyAI</a>
+    <form class="find" action="{{ url_for('search_results') }}" role="search">
+      <label class="sr" for="q">Search the news</label>
+      <input id="q" name="query" type="search" placeholder="Search the news" value="{{ query or '' }}" autocomplete="off" enterkeyhint="search">
+      {{ icon('magnifying-glass') }}<kbd class="only-wide" aria-hidden="true">/</kbd>
+      <button class="clear" type="button" aria-label="Clear the search">{{ icon('x', True) }}</button>
+    </form>
+    <div class="tools">
+      <button class="icon-btn only-small" type="button" data-search aria-label="Search" aria-expanded="false">{{ icon('magnifying-glass') }}</button>
+      <button class="icon-btn only-wide" type="button" data-theme-toggle aria-label="Use the dark theme">{{ icon('moon') }}</button>
+      {% if session.user_id %}
+      <button class="icon-btn" type="button" popovertarget="me" aria-label="Your account"><span class="avatar">{{ (session.user_name or 'R')[0]|upper }}</span></button>
+      <div id="me" class="pop" popover>
+        <a href="{{ url_for('profile') }}">{{ icon('bookmark-simple') }}Saved stories and account</a>
+        <button type="button" data-open="post">{{ icon('note-pencil') }}Write a post</button>
+        <a href="{{ url_for('share_testimonial') }}">{{ icon('chat-circle-text') }}Tell us what you think</a>
+        {% if session.is_admin %}<hr>
+        <a href="{{ url_for('admin_storage') }}">{{ icon('gauge') }}Site health</a>
+        <a href="{{ url_for('admin_testimonials') }}">{{ icon('quotes') }}Reader notes</a>{% endif %}
+        <hr>
+        <a href="{{ url_for('logout') }}">{{ icon('sign-out') }}Sign out</a>
+      </div>
+      {% else %}
+      <a class="btn btn-s only-wide" href="{{ url_for('login') }}">Sign in</a>
+      {% endif %}
+      <button class="icon-btn only-small" type="button" data-open="menu" aria-label="Menu">{{ icon('list') }}</button>
+    </div>
+  </div>
+</header>
+{% endblock %}
+{% block sections %}
+<nav class="sections" aria-label="Sections">
+  <div class="wrap"><ul>
+    <li><a href="{{ url_for('index') }}"{% if is_main_homepage %} aria-current="page"{% endif %}>Top stories</a></li>
+    <li><a href="{{ url_for('brief') }}">Today's brief</a></li>
+    {% for slug, label in news_topics %}
+    <li><a href="{{ url_for('topic_news', slug=slug) }}"{% if current_topic == slug %} aria-current="page"{% endif %}>{{ label }}</a></li>
+    {% endfor %}
+    {% for cat in categories %}
+    <li><a href="{{ url_for('index', category_name=cat) }}"{% if selected_category == cat and not is_main_homepage and not current_filter_date %} aria-current="page"{% endif %}>{{ category_labels.get(cat, cat) }}</a></li>
+    {% endfor %}
+  </ul></div>
+</nav>
+{% endblock %}
+<main id="main"{% block main_attrs %} class="wrap"{% endblock %}>
+{% block content %}{% endblock %}
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="{{ url_for('landing') }}">{{ logo }}BrieflyAI</a>
+        <p class="quiet" style="max-width:36ch">India's news with the main fact already highlighted. Summaries are written by AI and can be wrong, so every story links to the newsroom that reported it.</p>
+      </div>
+      <nav aria-label="Read">
+        <h2>Read</h2>
+        <ul>
+          <li><a href="{{ url_for('index') }}">Top stories</a></li>
+          <li><a href="{{ url_for('brief') }}">Today's brief</a></li>
+          {% for cat in categories %}<li><a href="{{ url_for('index', category_name=cat) }}">{{ category_labels.get(cat, cat) }}</a></li>{% endfor %}
+          <li><a href="{{ url_for('rss_feed') }}">RSS feed</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="BrieflyAI">
+        <h2>BrieflyAI</h2>
+        <ul>
+          <li><a href="{{ url_for('landing') }}">How it works</a></li>
+          <li><a href="{{ url_for('about') }}">About</a></li>
+          <li><a href="{{ url_for('contact') }}">Contact</a></li>
+          <li><a href="{{ url_for('privacy') }}">Privacy</a></li>
+          <li><a href="{{ url_for('terms') }}">Terms</a></li>
+          {% for label, icon, url in social_profiles %}<li><a href="{{ url }}" rel="noopener me" target="_blank">{{ label }}</a></li>{% endfor %}
+        </ul>
+      </nav>
+      <form action="{{ url_for('subscribe') }}" method="post" data-check>
+        <h2><label for="join">The morning email</label></h2>
+        <p class="quiet">Not running yet. Leave your address and you get the first one.</p>
+        {% if token %}<input type="hidden" name="csrf_token" value="{{ token }}">{% endif %}
+        <div class="join"><input class="input" id="join" name="email" type="email" placeholder="you@example.com" autocomplete="email" required><button class="btn btn-solid" type="submit">Join</button></div>
+      </form>
+    </div>
+    <div class="foot-end"><span>&copy; {{ current_year }} BrieflyAI. Made in India.</span><button class="text-btn only-wide" type="button" data-open="keys">Keyboard shortcuts</button></div>
+  </div>
+</footer>
+{% endblock %}
+
+<dialog id="menu" class="menu" aria-label="Menu">
+  <div class="menu-head"><a class="brand" href="{{ url_for('index') }}">{{ logo }}BrieflyAI</a><button class="icon-btn" type="button" data-close aria-label="Close the menu">{{ icon('x') }}</button></div>
+  <nav aria-label="All sections">
+    <h2>News</h2>
+    <ul class="two">
+      <li><a href="{{ url_for('index') }}"{% if is_main_homepage %} aria-current="page"{% endif %}>Top stories</a></li>
+      <li><a href="{{ url_for('brief') }}">Today's brief</a></li>
+      {% for slug, label in news_topics %}<li><a href="{{ url_for('topic_news', slug=slug) }}"{% if current_topic == slug %} aria-current="page"{% endif %}>{{ label }}</a></li>{% endfor %}
+      {% for cat in categories %}<li><a href="{{ url_for('index', category_name=cat) }}">{{ category_labels.get(cat, cat) }}</a></li>{% endfor %}
+    </ul>
+    <h2>You</h2>
+    <ul>
+      {% if session.user_id %}
+      <li><a href="{{ url_for('profile') }}">Saved stories and account</a></li>
+      <li><button class="menu-btn" type="button" data-close data-open="post">Write a post</button></li>
+      <li><a href="{{ url_for('logout') }}">Sign out</a></li>
+      {% else %}
+      <li><a href="{{ url_for('login') }}">Sign in or create an account</a></li>
+      {% endif %}
+      <li><button class="menu-btn" type="button" data-theme-toggle aria-label="Use the dark theme"><span>Dark theme</span>{{ icon('moon') }}</button></li>
+    </ul>
+    <h2>BrieflyAI</h2>
+    <ul class="two">
+      <li><a href="{{ url_for('about') }}">About</a></li><li><a href="{{ url_for('contact') }}">Contact</a></li>
+      <li><a href="{{ url_for('privacy') }}">Privacy</a></li><li><a href="{{ url_for('terms') }}">Terms</a></li>
+    </ul>
+  </nav>
+</dialog>
+
+<dialog id="keys" class="box" aria-labelledby="keys-title">
+  <h2 class="h4" id="keys-title">Keyboard shortcuts</h2>
+  <dl class="keys">
+    <dt>Search</dt><dd><kbd>/</kbd></dd>
+    <dt>Next and previous story</dt><dd><kbd>j</kbd> <kbd>k</kbd></dd>
+    <dt>Top stories</dt><dd><kbd>g</kbd> <kbd>h</kbd></dd>
+    <dt>Today's brief</dt><dd><kbd>g</kbd> <kbd>b</kbd></dd>
+    <dt>Your account</dt><dd><kbd>g</kbd> <kbd>p</kbd></dd>
+    <dt>Save the open story</dt><dd><kbd>b</kbd></dd>
+    <dt>Go to comments</dt><dd><kbd>c</kbd></dd>
+    <dt>Light or dark theme</dt><dd><kbd>d</kbd></dd>
+    <dt>Menu</dt><dd><kbd>m</kbd></dd>
+    <dt>Back to the top</dt><dd><kbd>t</kbd></dd>
+  </dl>
+  <div class="box-acts"><button class="btn btn-solid" type="button" data-close>Done</button></div>
+</dialog>
+
+<dialog id="ask" class="box" aria-labelledby="ask-title">
+  <form method="dialog">
+    <h2 class="h4" id="ask-title">Are you sure?</h2><p style="margin-top:8px"></p>
+    <div class="box-acts"><button type="submit" class="btn btn-line" value="no">Cancel</button><button type="submit" class="btn btn-danger" value="yes">Yes</button></div>
+  </form>
+</dialog>
+
+{% if session.user_id %}
+<dialog id="post" class="box wide" aria-labelledby="post-title">
+  <form id="post-form" action="{{ url_for('post_article') }}" method="post" data-check>
+    <h2 class="h4" id="post-title">Write for the Community Hub</h2>
+    <p class="quiet small draft" style="margin-top:4px" hidden>Draft kept on this device. <button class="text-btn" type="button">Discard it</button></p>
+    <input type="hidden" name="csrf_token" value="{{ token }}">
+    <input type="hidden" name="sourceName" value="Community Post">
+    <div class="field" style="margin-top:16px"><label for="p-title">Headline</label><input class="input" id="p-title" name="title" maxlength="250" required><span class="error">Give your post a headline.</span></div>
+    <div class="field"><label for="p-desc">What it is about, in a sentence or two</label><textarea class="input" id="p-desc" name="description" rows="2" maxlength="1000" required></textarea><span class="error">Add a short description.</span></div>
+    <div class="field"><label for="p-text">Your story</label><textarea class="input" id="p-text" name="content" rows="8" maxlength="50000" required></textarea><span class="error">Write your story first.</span></div>
+    <div class="field"><label for="p-img">Photo address <span class="quiet">(optional)</span></label><input class="input" id="p-img" name="imageUrl" type="url" maxlength="500" placeholder="https://"><span class="error">Use a full address that starts with https://</span></div>
+    <div class="box-acts"><button class="btn btn-line" type="button" data-close>Cancel</button><button class="btn btn-solid" type="submit" data-busy="Posting">Post</button></div>
+  </form>
+</dialog>
+{% endif %}
+
+<div id="notes" class="notes" role="status" aria-live="polite">
+  {% for category, message in (get_flashed_messages(with_categories=true) if session.get('_flashes') else []) %}
+  <div class="note"><span>{{ message }}</span><button type="button" aria-label="Close message">{{ icon('x', True) }}</button></div>
+  {% endfor %}
+</div>
+<script src="{{ asset('app.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

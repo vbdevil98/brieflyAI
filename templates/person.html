@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ user.name }} on BrieflyAI{% endblock %}
+{% block meta_description %}Stories {{ user.name }} has posted to the BrieflyAI Community Hub.{% endblock %}
+{% block robots_meta %}{% if not posted_articles %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
+{% block content %}
+<div class="who">
+  <span class="avatar" aria-hidden="true">{{ user.name[0]|upper }}</span>
+  <div><h1 class="h2">{{ user.name }}</h1><p class="quiet">{% if user.created_at %}Reader since {{ user.created_at|day }}{% endif %}</p></div>
+</div>
+<section class="list" aria-labelledby="by-title">
+  <h2 class="h4" id="by-title" style="margin-bottom:16px">Posts in the Community Hub</h2>
+  {% if posted_articles %}<div class="rows">{% for art in posted_articles %}{% include "_row.html" %}{% endfor %}</div>
+  {% else %}<p class="quiet">{{ user.name }} has not posted anything yet.</p>
+  <p style="margin-top:16px"><a class="btn btn-line" href="{{ url_for('index', category_name='Community Hub') }}">See the Community Hub</a></p>{% endif %}
+</section>
+{% endblock %}

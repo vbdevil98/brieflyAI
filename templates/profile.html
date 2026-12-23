@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Your account | BrieflyAI{% endblock %}
+{% block robots_meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+{% set saved = bookmarks_pagination.total if bookmarks_pagination else 0 %}
+<div class="who">
+  <span class="avatar" aria-hidden="true">{{ user.name[0]|upper }}</span>
+  <div><h1 class="h2">{{ user.name }}</h1><p class="quiet">{{ user.username }}{% if user.created_at %}, reader since {{ user.created_at|day }}{% endif %}</p></div>
+</div>
+<nav class="tabs" aria-label="On this page"><a href="#saved">Saved stories <span class="num">{{ saved }}</span></a><a href="#posts">Your posts <span class="num">{{ posted_articles|length }}</span></a><a href="#account">Account</a></nav>
+
+<section class="list" id="saved" aria-labelledby="saved-title">
+  <h2 class="h4" id="saved-title" style="margin-bottom:16px">Saved stories</h2>
+  {% if bookmarked_articles %}
+  <div class="rows">{% for art in bookmarked_articles %}{% include "_row.html" %}{% endfor %}</div>
+  {% if bookmarks_pagination.pages > 1 %}
+  <nav class="pager" aria-label="Pages of saved stories">
+    {% if bookmarks_pagination.has_prev %}<a class="btn btn-line" href="{{ url_for('profile', page=bookmarks_pagination.prev_num) }}">{{ icon('caret-left', True) }}Newer</a>{% else %}<span></span>{% endif %}
+    <span class="small quiet num">Page {{ bookmarks_pagination.page }} of {{ bookmarks_pagination.pages }}</span>
+    {% if bookmarks_pagination.has_next %}<a class="btn btn-line" href="{{ url_for('profile', page=bookmarks_pagination.next_num) }}">Older{{ icon('caret-right', True) }}</a>{% else %}<span></span>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <p class="quiet">Nothing saved yet. Tap {{ icon('bookmark-simple', True) }} beside any story and it waits for you here.</p>
+  <p style="margin-top:16px"><a class="btn btn-line" href="{{ url_for('index') }}">Find something to read</a></p>
+  {% endif %}
+</section>
+
+<section class="list" id="posts" aria-labelledby="posts-title">
+  <div class="head-line"><h2 class="h4" id="posts-title">Your posts</h2><button class="btn btn-s btn-line" type="button" data-open="post">{{ icon('note-pencil', True) }}Write a post</button></div>
+  {% if posted_articles %}<div class="rows">{% for art in posted_articles %}{% include "_row.html" %}{% endfor %}</div>
+  {% else %}<p class="quiet">You have not posted anything. Stories you write appear in the Community Hub with your name on them.</p>{% endif %}
+</section>
+
+<section id="account" aria-labelledby="account-title">
+  <h2 class="h4" id="account-title" style="margin-bottom:24px">Account</h2>
+  <div class="settings">
+    {% if google_client_id or google_identity %}
+    <div>
+      <div><h3>Sign in with Google</h3><p class="quiet">{% if google_identity %}Connected{% if google_identity.email %} as {{ google_identity.email }}{% endif %}.{% else %}Connect Google to sign in with one tap, without your password.{% endif %}</p></div>
+      {% if google_identity %}{% if has_password %}<form method="post" action="{{ url_for('google_disconnect') }}"><input type="hidden" name="csrf_token" value="{{ token }}"><button class="btn btn-line" type="submit">Disconnect</button></form>{% endif %}
+      {% else %}<div>{% with google_context='use', google_text='continue_with', google_width=240, google_alone=True %}{% include "_google.html" %}{% endwith %}</div>{% endif %}
+    </div>
+    {% endif %}
+    <div><div><h3>Tell us what you think</h3><p class="quiet">A note about BrieflyAI. If you agree and we approve it, other readers see it on the front page.</p></div><a class="btn btn-line" href="{{ url_for('share_testimonial') }}">Write a note</a></div>
+    <div><div><h3>Download your data</h3><p class="quiet">Your profile, posts, comments and saved stories in one file.</p></div><a class="btn btn-line" href="{{ url_for('export_my_data') }}">{{ icon('download-simple') }}Download</a></div>
+    <div><div><h3>Delete your account</h3><p class="quiet">Removes your account, posts, comments and saved stories for good.</p></div><button class="btn btn-line danger" type="button" data-open="goodbye">Delete account</button></div>
+    <div><div><h3>Sign out</h3><p class="quiet">On this device only.</p></div><a class="btn btn-line" href="{{ url_for('logout') }}">Sign out</a></div>
+  </div>
+</section>
+
+<dialog id="goodbye" class="box" aria-labelledby="goodbye-title">
+  <form method="post" action="{{ url_for('delete_account') }}" data-check>
+    <input type="hidden" name="csrf_token" value="{{ token }}">
+    <h2 class="h4" id="goodbye-title">Delete your account?</h2>
+    <p style="margin:8px 0 16px">Your posts, comments and saved stories are deleted with it. This cannot be undone. You may want to <a href="{{ url_for('export_my_data') }}">download your data</a> first.</p>
+    {% if has_password %}
+    <div class="field"><label for="bye">Your password, to confirm</label><input class="input" id="bye" name="password" type="password" autocomplete="current-password" required><span class="error">Type your password to confirm.</span></div>
+    {% else %}
+    <div class="field"><label for="bye">Type your username, {{ user.username }}, to confirm</label><input class="input" id="bye" name="confirm_username" autocomplete="off" autocapitalize="none" spellcheck="false" required><span class="error">Type your username to confirm.</span></div>
+    {% endif %}
+    <div class="box-acts"><button class="btn btn-line" type="button" data-close>Keep my account</button><button class="btn btn-danger" type="submit" data-busy="Deleting">Delete account</button></div>
+  </form>
+</dialog>
+{% endblock %}

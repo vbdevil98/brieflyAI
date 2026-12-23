@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title -%}
+    {%- if query %}{{ query|truncate(40) }}: news search | BrieflyAI
+    {%- elif topic_title %}{{ topic_seo.get(current_topic, {}).get('title', topic_title ~ ' News Today in Short') }}{% if current_page > 1 %}, page {{ current_page }}{% endif %} | BrieflyAI
+    {%- elif current_filter_date %}News on {{ current_filter_date|day }}, Summarised | BrieflyAI
+    {%- else %}{{ category_seo.get(selected_category, {}).get('title', category_labels.get(selected_category, selected_category)) }}{% if current_page > 1 %}, page {{ current_page }}{% endif %} | BrieflyAI{% endif -%}
+{%- endblock %}
+{% block meta_description -%}
+    {%- if query %}BrieflyAI search results for {{ query|truncate(40) }}: short AI summaries of matching news stories.
+    {%- elif topic_title %}{{ topic_seo.get(current_topic, {}).get('description', topic_title ~ ' news in 60-word AI summaries with key takeaways, updated through the day.') }}
+    {%- elif current_filter_date %}Top news stories from {{ current_filter_date|day }}, each in a 60-word AI summary with key takeaways.
+    {%- else %}{{ category_seo.get(selected_category, {}).get('description', '') }}{% endif -%}
+{%- endblock %}
+{% block robots_meta %}{% if query or current_filter_date or (selected_category == 'Community Hub' and not articles) %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
+{% block canonical_url -%}
+    {%- if topic_title %}{{ url_for('topic_news', slug=current_topic, page=current_page, _external=True) if current_page > 1 else url_for('topic_news', slug=current_topic, _external=True) }}
+    {%- elif not query and not current_filter_date %}{{ url_for('index', category_name=selected_category, page=current_page, _external=True) if current_page > 1 else url_for('index', category_name=selected_category, _external=True) }}
+    {%- else %}{{ request.base_url }}{% endif -%}
+{%- endblock %}
+{% block content %}
+{% set community = selected_category == 'Community Hub' %}
+{% set row_level = 2 %}
+<div class="head-row">
+  <div class="page-head">
+    <h1 class="h2">
+      {%- if query %}Results for &ldquo;{{ query|truncate(60) }}&rdquo;
+      {%- elif topic_title %}{{ topic_title }}
+      {%- elif current_filter_date %}{{ current_filter_date|day }}
+      {%- elif community %}Community Hub
+      {%- elif selected_category == 'All Articles' %}Latest stories
+      {%- else %}{{ category_labels.get(selected_category, selected_category) }}{% endif -%}
+    </h1>
+    <p class="quiet">
+      {%- if query %}{% if result_count %}{{ result_count }} {{ 'story' if result_count == 1 else 'stories' }} from the last {{ story_days }} days.{% endif %}
+      {%- elif community %}Stories written by readers, not newsrooms. Anyone with an account can add one.
+      {%- elif selected_category == 'Popular Stories' %}What readers opened most over the last few days.
+      {%- elif selected_category == "Yesterday's Headlines" %}Everything our newsrooms reported yesterday, newest first.
+      {%- elif current_filter_date %}Stories published on this day, newest first.
+      {%- else %}Newest first, updated every few minutes.{% endif -%}
+      {%- if current_page > 1 %} Page {{ current_page }} of {{ total_pages }}.{% endif -%}
+    </p>
+  </div>
+  {% if community %}
+    {% if session.user_id %}<button class="btn btn-solid" type="button" data-open="post">{{ icon('note-pencil') }}Write a post</button>
+    {% else %}<a class="btn btn-solid" href="{{ url_for('login', next=request.path) }}">Sign in to post</a>{% endif %}
+  {% elif selected_category == 'All Articles' or current_filter_date %}
+  <form class="day-pick" action="{{ url_for('index', category_name='All Articles') }}">
+    <div><label for="day">Go to a day</label><input class="input" id="day" type="date" name="filter_date" value="{{ current_filter_date or '' }}" max="{{ today_iso }}" required></div>
+    <button class="btn btn-line" type="submit">Show</button>
+    {% if current_filter_date %}<a class="btn btn-quiet" href="{{ url_for('index', category_name='All Articles') }}">Clear</a>{% endif %}
+  </form>
+  {% endif %}
+</div>
+<div class="list">
+  {% if articles %}
+  <div class="rows">
+    {% for art in articles %}
+    {% include "_row.html" %}
+    {% if loop.index == 6 %}{% with slot=ad_slots.get('list') %}{% include "_ad.html" %}{% endwith %}{% endif %}
+    {% endfor %}
+  </div>
+  {% if total_pages > 1 %}
+  {% set here = 'search_results' if query else ('topic_news' if topic_title else 'index') %}
+  <nav class="pager" aria-label="Pages">
+    {% if current_page > 1 %}<a class="btn btn-line" rel="prev" href="{{ url_for(here, page=current_page - 1, **page_args) }}">{{ icon('caret-left', True) }}Newer</a>{% else %}<span></span>{% endif %}
+    <span class="small quiet num">Page {{ current_page }} of {{ total_pages }}</span>
+    {% if current_page < total_pages %}<a class="btn btn-line" rel="next" href="{{ url_for(here, page=current_page + 1, **page_args) }}">Older{{ icon('caret-right', True) }}</a>{% else %}<span></span>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="empty">
+    {% if query %}
+    <p>Nothing in the last {{ story_days }} days matches those words. Try a name, a place or fewer words.</p>
+    <div class="chips">{% for slug, label in news_topics %}<a class="chip" href="{{ url_for('topic_news', slug=slug) }}">{{ label }}</a>{% endfor %}</div>
+    {% elif community %}
+    <p>Nobody has posted yet. If you have seen something worth telling other readers, you can be first.</p>
+    {% elif current_filter_date %}
+    <p>We have no stories stored for this day. We keep {{ story_days }} days of news, so pick a more recent date.</p>
+    <a class="btn btn-solid" href="{{ url_for('index') }}">See today's top stories</a>
+    {% else %}
+    <p>New stories are on their way. They usually arrive within a minute or two.</p>
+    <a class="btn btn-solid" href="{{ url_for('index') }}">See top stories</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

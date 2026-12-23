@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Terms of Service | BrieflyAI{% endblock %}
+{% block meta_description %}The rules for using BrieflyAI: AI summaries, accounts, community posts and reader notes.{% endblock %}
+{% block content %}
+<div class="doc">
+  <nav class="toc" aria-label="On this page">
+    <a href="#what">What BrieflyAI is</a><a href="#ai">AI can be wrong</a><a href="#publishers">News belongs to its publishers</a><a href="#account">Your account</a><a href="#post">What you post</a><a href="#rules">Community rules</a><a href="#fair">Using the site fairly</a><a href="#changes">Changes</a><a href="#warranty">No warranty</a><a href="#law">Governing law</a><a href="#contact">Contact</a>
+  </nav>
+  <article class="doc-text">
+    <h1 class="h1">Terms of service</h1>
+    <p class="quiet" style="margin-top:12px">Last updated {{ terms_updated }}</p>
+    <p style="margin-top:16px">These are the rules for using BrieflyAI. By using the site you agree to them. If you do not agree, please do not use it. The <a href="{{ url_for('privacy') }}">privacy policy</a> explains how we handle your information.</p>
+
+    <h2 id="what">What BrieflyAI is</h2>
+    <p>BrieflyAI gathers news stories from the public feeds of newsrooms and uses artificial intelligence to write short summaries and key takeaways. It also has a Community Hub where registered readers can post stories and comments. BrieflyAI is free to use.</p>
+
+    <h2 id="ai">AI can be wrong</h2>
+    <p>Summaries and takeaways are written automatically. They can be incomplete, out of date or simply wrong. They are general information only, and not legal, financial, medical or any other professional advice. Read the original article before relying on a story, and do not make important decisions based on a summary alone.</p>
+
+    <h2 id="publishers">News belongs to its publishers</h2>
+    <p>Headlines, descriptions, photos and articles shown or linked on BrieflyAI belong to their publishers. BrieflyAI links to the original source and does not claim ownership of publisher content. If you believe something here infringes your rights, email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> with the page link and the details, and we will review it.</p>
+
+    <h2 id="account">Your account</h2>
+    <p>You need an account only to save stories, comment, react, post or send a note. Keep your password safe, because you are responsible for what happens under your account. Do not impersonate anyone. You can download your data or delete your account at any time from your account page.</p>
+
+    <h2 id="post">What you post</h2>
+    <p>You keep ownership of the posts, comments and notes you submit. By posting, you allow BrieflyAI to store and show that content on the site and in its feeds, such as RSS, for as long as it stays on BrieflyAI. You confirm that you have the right to post it.</p>
+    <p>When you send a note about BrieflyAI and agree to publish it, you allow us to show it on the website with the name and details you gave. We review every note before it appears, never change your words without asking, and remove it whenever you ask.</p>
+
+    <h2 id="rules">Community rules</h2>
+    <p>Do not post anything that:</p>
+    <ul>
+      <li>is unlawful, defamatory, hateful, harassing or threatening</li>
+      <li>infringes someone else's copyright, trademark or privacy</li>
+      <li>is spam, advertising or deliberately misleading</li>
+      <li>contains malware or links to harmful sites</li>
+    </ul>
+    <p>Content that breaks these rules may be removed, and accounts that keep breaking them may be suspended or deleted. You can report a community post from its page.</p>
+
+    <h2 id="fair">Using the site fairly</h2>
+    <p>Do not try to break, overload or get around the security of BrieflyAI, including its rate limits. Do not copy the site's content in bulk or resell it without written permission.</p>
+
+    <h2 id="changes">Changes</h2>
+    <p>BrieflyAI may change, pause or stop any feature at any time. We may also update these terms. The date at the top shows the current version, and using the site after a change means you accept the updated terms.</p>
+
+    <h2 id="warranty">No warranty and limits of liability</h2>
+    <p>BrieflyAI is provided as is, without warranties of any kind. As far as the law allows, BrieflyAI and its operator are not liable for any loss or damage that comes from using the site, relying on a summary, or not being able to use the site.</p>
+
+    <h2 id="law">Governing law</h2>
+    <p>These terms are governed by the laws of India.</p>
+
+    <h2 id="contact">Contact</h2>
+    <p>Questions about these terms? Email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+  </article>
+</div>
+{% endblock %}

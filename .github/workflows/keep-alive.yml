@@ -1,22 +1,23 @@
-# A name for your workflow
-name: Keep Render Service Alive
+name: Keep BrieflyAI awake
 
-# Defines the triggers for this workflow
+# A free Render site goes to sleep after 15 quiet minutes and then takes about a minute to open.
+# Every 10 minutes this asks the small health page (about 1 KB) for a sign of life. That also
+# touches the database, so the free Supabase project is never paused for being idle.
+# It rests from 1:30 am to 5:30 am India time: Render gives 750 free hours a month, shared by every
+# free site in the account, and a month has up to 744, so running all night could use them up.
+# GitHub allows one run every 5 minutes at most; the old "every minute" schedule never ran at all.
 on:
-  # This is the automatic schedule trigger
   schedule:
-    # Runs every minute.
-    - cron: '* * * * *'
-
-  # This is the manual trigger button
+    - cron: '*/10 0-19 * * *'
   workflow_dispatch:
 
-# Defines the jobs to run
+permissions: {}
+
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 4
     steps:
-      - name: Ping the website to keep it alive
-        run: curl --fail -s "https://brieflyai.in/news" > /dev/null
-      - name: Touch the database so the free Supabase project is never paused
-        run: curl --fail -s "https://brieflyai.in/healthz" > /dev/null
+      # Never marked as failed: otherwise GitHub would send an email every 10 minutes while the site is off.
+      - name: Ask the site how it is
+        run: curl --silent --show-error --max-time 100 --write-out '\nStatus %{http_code}\n' https://brieflyai.in/healthz || true

@@ -1,0 +1,15 @@
+{# Google's own button. Needs `google_context` and `google_text`; `google_alone` leaves out the "or" line. #}
+{% if google_client_id %}
+<div class="google">
+  <div id="g_id_onload" data-client_id="{{ google_client_id }}" data-callback="signInWithGoogle" data-auto_prompt="false" data-ux_mode="popup" data-context="{{ google_context }}"></div>
+  <div class="g_id_signin" data-type="standard" data-shape="rectangular" data-theme="outline" data-text="{{ google_text }}" data-size="large" data-logo_alignment="center" data-width="{{ google_width|default(320) }}"></div>
+</div>
+{% if not google_alone %}<p class="or">or with your username</p>{% endif %}
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+function signInWithGoogle(reply) {
+  BrieflyAI.post({{ url_for('google_auth')|tojson }}, { credential: reply.credential, next: {{ (request.args.get('next') or '')|tojson }} })
+    .then(function (d) { location.href = d.redirect_url; }).catch(function (e) { BrieflyAI.say(e.message); });
+}
+</script>
+{% endif %}
