@@ -27,13 +27,13 @@
     <p>We keep your name, your username, your password in scrambled form that nobody can read back, and the date you joined. We also keep what you do on purpose: stories you save, comments, reactions, posts, reports and notes about BrieflyAI.</p>
     <p>Your name, username, posts and comments can be seen by everyone. Reactions show only as numbers. Your saved stories can be seen only by you.</p>
     {% if google_client_id %}<p>If you sign in with Google, Google tells us your name, your email address and an account number. We use them only to create your account and sign you in. We never receive your Google password, and we cannot see your contacts, files or anything else. You can disconnect Google on your account page if your account also has a password.</p>{% endif %}
-    <p>If you leave your email address for the morning email, we keep it for that and nothing else. Write to us and we remove it.</p>
+    <p>We no longer ask for email addresses. The few that readers left for a morning email are kept for that and nothing else. Write to us and we remove yours.</p>
 
     <h2 id="services">Services we use</h2>
     <ul>
       <li><b>Render</b> runs the website.</li>
       <li><b>{{ database_name }}</b> stores the stories, accounts and comments.</li>
-      <li><b>Groq</b> runs the AI that writes summaries. It receives the text of news articles. If you post to the Community Hub, it also receives your post, to write its summary. It never receives your name, username or email address.</li>
+      <li><b>Groq</b> runs the AI that writes summaries. It receives the text of news articles, and our summaries to translate them into Hindi. If you post to the Community Hub, it also receives your post, to write its summary. It never receives your name, username or email address.</li>
       <li><b>ScraperAPI</b> fetches some articles for us. It receives the address of the article and nothing about you.</li>
     </ul>
 
@@ -44,12 +44,12 @@
     <p>Where the law asks for it, for example in the European Economic Area, the United Kingdom and Switzerland, you are asked before personalised ads are shown.</p>
     {% endif %}
     {% if ga_measurement_id %}
-    <p>Google Analytics counts visits and shows us which pages are read. It sets its own cookies and does not tell us who you are. You can block it with <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener">Google’s browser add on</a>.</p>
+    <p>Google Analytics counts visits and shows us which pages are read and how often things such as Share, Save and Listen are used. It sets its own cookies and does not tell us who you are. You can block it with <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener">Google’s browser add on</a>.</p>
     {% endif %}
     {% endif %}
 
     <h2 id="device">On your device</h2>
-    <p>BrieflyAI itself sets two cookies: one keeps you signed in, one remembers whether you chose the light or the dark theme. Your browser also keeps your text size, unfinished posts, the last few stories you opened and pages for reading offline. Those stay on your device and are never sent to us.</p>
+    <p>BrieflyAI itself sets two cookies: one keeps you signed in, one remembers whether you chose the light or the dark theme. Your browser also keeps the stories you save without an account, your text size, your language, unfinished posts, the last few stories you opened and pages for reading offline. Those stay on your device and are never sent to us.</p>
 
     <h2 id="choices">Your choices</h2>
     <ul>

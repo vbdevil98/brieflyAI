@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en-IN">
+<html lang="{% block lang %}en-IN{% endblock %}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -24,7 +24,7 @@
 {% endblock %}
 <link rel="preload" href="{{ asset('fonts/instrument-serif.woff2') }}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{{ asset('fonts/manrope.woff2') }}" as="font" type="font/woff2" crossorigin>
-<style>@font-face{font-family:"Instrument Serif";src:url({{ asset('fonts/instrument-serif.woff2') }}) format("woff2");font-weight:400;font-display:swap}@font-face{font-family:"Serif Fallback";src:local("Times New Roman"),local("Tinos");size-adjust:85.4%;ascent-override:115.9%;descent-override:36.3%;line-gap-override:0%}@font-face{font-family:Manrope;src:url({{ asset('fonts/manrope.woff2') }}) format("woff2");font-weight:400 700;font-display:swap}@font-face{font-family:"Manrope Fallback";src:local("Arial"),local("Roboto");size-adjust:105.7%;ascent-override:100.9%;descent-override:28.4%;line-gap-override:0%}</style>
+<style>@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}@font-face{font-family:"Instrument Serif";src:url({{ asset('fonts/instrument-serif.woff2') }}) format("woff2");font-weight:400;font-display:swap}@font-face{font-family:"Serif Fallback";src:local("Times New Roman"),local("Tinos");size-adjust:85.4%;ascent-override:115.9%;descent-override:36.3%;line-gap-override:0%}@font-face{font-family:Manrope;src:url({{ asset('fonts/manrope.woff2') }}) format("woff2");font-weight:400 700;font-display:swap}@font-face{font-family:"Manrope Fallback";src:local("Arial"),local("Roboto");size-adjust:105.7%;ascent-override:100.9%;descent-override:28.4%;line-gap-override:0%}</style>
 <link rel="stylesheet" href="{{ asset('app.css') }}">
 <link rel="manifest" href="{{ url_for('web_manifest') }}">
 <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
@@ -35,7 +35,7 @@
 {% if ads_on_page %}<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ adsense_client }}" crossorigin="anonymous"></script>{% endif %}
 {% block head_extra %}{% endblock %}
 </head>
-<body{% block body_attrs %}{% endblock %} data-icons="{{ asset('icons.svg') }}"{% if ga_measurement_id %} data-ga="{{ ga_measurement_id }}"{% endif %}>
+<body{% block body_attrs %}{% endblock %} data-icons="{{ asset('icons.svg') }}"{% if ga_measurement_id %} data-ga="{{ ga_measurement_id }}"{% endif %}{% if session.user_id %} data-user="yes"{% endif %} data-saved="{{ url_for('profile') if session.user_id else url_for('saved_stories') }}">
 {% block shell %}
 <a class="skip" href="#main">Skip to the page</a>
 {% block header %}
@@ -65,7 +65,7 @@
         <a href="{{ url_for('logout') }}">{{ icon('sign-out') }}Sign out</a>
       </div>
       {% else %}
-      <a class="btn btn-s btn-solid only-wide" href="{{ url_for('login') }}">Sign in</a>
+      <a class="icon-btn only-wide" href="{{ url_for('saved_stories') }}" aria-label="Saved stories">{{ icon('bookmark-simple') }}</a>
       {% endif %}
       <button class="icon-btn only-wide" type="button" data-open="menu" aria-label="Menu">{{ icon('list') }}</button>
     </div>
@@ -89,6 +89,8 @@
         <ul>
           <li><a href="{{ url_for('index') }}">Top stories</a></li>
           <li><a href="{{ url_for('brief') }}">Today’s brief</a></li>
+          {% if hindi_on %}<li><a href="{{ url_for('hindi_news') }}" lang="hi">हिंदी में ख़बरें</a></li>{% endif %}
+          <li><a href="{{ url_for('school_assembly') }}">School assembly news</a></li>
           {% for cat in categories %}<li><a href="{{ url_for('index', category_name=cat) }}">{{ category_labels.get(cat, cat) }}</a></li>{% endfor %}
           <li><a href="{{ url_for('rss_feed') }}">RSS feed</a></li>
         </ul>
@@ -104,14 +106,11 @@
           {% for label, icon, url in social_profiles %}<li><a href="{{ url }}" rel="noopener me" target="_blank">{{ label }}</a></li>{% endfor %}
         </ul>
       </nav>
-      {% if accounts_open %}
-      <form action="{{ url_for('subscribe') }}" method="post" data-check>
-        <h2><label for="join">The morning email</label></h2>
-        <p>Not running yet. Leave your address and you get the first one.</p>
-        {% if token %}<input type="hidden" name="csrf_token" value="{{ token }}">{% endif %}
-        <div class="join"><input class="input" id="join" name="email" type="email" placeholder="you@example.com" autocomplete="email" required><button class="btn btn-solid" type="submit">Join</button></div>
-      </form>
-      {% endif %}
+      <div>
+        <h2>A daily reminder</h2>
+        <p>Your phone’s own calendar tells you when to catch up. No email address, no account.</p>
+        <button class="btn btn-solid" type="button" data-open="remind">{{ icon('bell-ringing', True) }}Remind me every day</button>
+      </div>
     </div>
     <div class="foot-end"><span>&copy; {{ current_year }} BrieflyAI. Made in India.</span><span>Photos of India around 1890 from the Library of Congress. This one is Bombay harbour.</span><button class="text-btn only-wide" type="button" data-open="keys">Keyboard shortcuts</button></div>
   </div>
@@ -121,7 +120,8 @@
   <a href="{{ url_for('index') }}"{% if is_main_homepage %} aria-current="page"{% endif %}>{{ icon('house-fill' if is_main_homepage else 'house') }}News</a>
   <a href="{{ url_for('brief') }}">{{ icon('cards-three') }}Brief</a>
   <a href="{{ url_for('index') }}#search" data-search role="button">{{ icon('magnifying-glass') }}Search</a>
-  <a href="{{ url_for('profile') if session.user_id else url_for('login', next=url_for('profile')) }}"{% if request.endpoint == 'profile' %} aria-current="page"{% endif %}>{{ icon('bookmark-simple-fill' if request.endpoint == 'profile' else 'bookmark-simple') }}Saved</a>
+  {% set at_saved = request.endpoint in ('profile', 'saved_stories') %}
+  <a href="{{ url_for('profile') if session.user_id else url_for('saved_stories') }}"{% if at_saved %} aria-current="page"{% endif %}>{{ icon('bookmark-simple-fill' if at_saved else 'bookmark-simple') }}Saved</a>
   <button type="button" data-open="menu">{{ icon('list') }}Menu</button>
 </nav>
 {% endblock %}
@@ -134,6 +134,8 @@
     <ul class="two">
       <li><a href="{{ url_for('index') }}"{% if is_main_homepage %} aria-current="page"{% endif %}><span>{{ icon('fire') }}Top stories</span></a></li>
       <li><a href="{{ url_for('brief') }}"><span>{{ icon('cards-three') }}Today’s brief</span></a></li>
+      {% if hindi_on %}<li><a href="{{ url_for('hindi_news') }}"{% if request.endpoint == 'hindi_news' %} aria-current="page"{% endif %}><span>{{ icon('translate') }}<span lang="hi">हिंदी</span></span></a></li>{% endif %}
+      <li><a href="{{ url_for('school_assembly') }}"{% if request.endpoint in ('school_assembly', 'school_assembly_hindi') %} aria-current="page"{% endif %}><span>{{ icon('student') }}School news</span></a></li>
       {% for slug, label in news_topics %}<li><a href="{{ url_for('topic_news', slug=slug) }}"{% if current_topic == slug %} aria-current="page"{% endif %}><span>{{ icon(topic_icons[slug]) }}{{ label }}</span></a></li>{% endfor %}
       {% for cat in categories %}<li><a href="{{ url_for('index', category_name=cat) }}">{{ category_labels.get(cat, cat) }}</a></li>{% endfor %}
     </ul>
@@ -144,10 +146,12 @@
       <li><button class="menu-btn" type="button" data-close data-open="post">Write a post</button></li>
       <li><a href="{{ url_for('logout') }}">Sign out</a></li>
       {% else %}
-      <li><a href="{{ url_for('login') }}">Sign in or create an account</a></li>
+      <li><a href="{{ url_for('saved_stories') }}"{% if request.endpoint == 'saved_stories' %} aria-current="page"{% endif %}>Saved stories</a></li>
       {% endif %}
+      <li><button class="menu-btn" type="button" data-close data-open="remind"><span>Remind me every day</span>{{ icon('bell-ringing') }}</button></li>
       <li><button class="menu-btn" type="button" data-theme-toggle aria-label="Use the dark theme"><span>Dark theme</span>{{ icon('moon') }}</button></li>
       <li hidden><button class="menu-btn" type="button" data-install><span>Add to your home screen</span>{{ icon('plus-square') }}</button></li>
+      {% if accounts_open and not session.user_id %}<li><a href="{{ url_for('login') }}">Sign in, to have your list on every device</a></li>{% endif %}
     </ul>
     <h2>BrieflyAI</h2>
     <ul class="two">
@@ -162,6 +166,14 @@
   <ol class="how"><li><b>1</b><span>Tap the share button {{ icon('export') }} of your browser.</span></li><li><b>2</b><span>Scroll down and tap Add to Home Screen {{ icon('plus-square') }}.</span></li><li><b>3</b><span>Tap Add. It then opens full screen, like an app.</span></li></ol>
   <div class="box-acts"><button class="btn btn-solid" type="button" data-close>Got it</button></div>
 </dialog>
+<dialog id="remind" class="box" aria-labelledby="remind-title">
+  <h2 class="h4" id="remind-title">Remind me every day</h2>
+  <p class="quiet" style="margin-top:8px">Your calendar gets one entry that repeats every day and opens the brief. We never see your email address or number, and you can delete it there at any time.</p>
+  <fieldset class="times"><legend class="sr">At what time</legend>
+    {% for at, words in [('0800', '8 am'), ('1300', '1 pm'), ('2100', '9 pm')] %}<label><input type="radio" name="remind-at" value="{{ at }}"{% if loop.first %} checked{% endif %}><span>{{ words }}</span></label>{% endfor %}
+  </fieldset>
+  <div class="box-acts"><button class="btn btn-soft" type="button" data-close>Close</button><a class="btn btn-solid" data-remind="{{ url_for('brief', _external=True) }}" href="{{ url_for('daily_reminder', at='0800') }}">{{ icon('calendar-plus', True) }}Add to my calendar</a></div>
+</dialog>
 <dialog id="keys" class="box" aria-labelledby="keys-title">
   <h2 class="h4" id="keys-title">Keyboard shortcuts</h2>
   <dl class="keys">
@@ -169,9 +181,8 @@
     <dt>Next and previous story</dt><dd><kbd>j</kbd> <kbd>k</kbd></dd>
     <dt>Top stories</dt><dd><kbd>g</kbd> <kbd>h</kbd></dd>
     <dt>Today’s brief</dt><dd><kbd>g</kbd> <kbd>b</kbd></dd>
-    <dt>Your account</dt><dd><kbd>g</kbd> <kbd>p</kbd></dd>
+    <dt>Saved stories</dt><dd><kbd>g</kbd> <kbd>s</kbd></dd>
     <dt>Save the open story</dt><dd><kbd>b</kbd></dd>
-    <dt>Go to comments</dt><dd><kbd>c</kbd></dd>
     <dt>Light or dark theme</dt><dd><kbd>d</kbd></dd>
     <dt>Menu</dt><dd><kbd>m</kbd></dd>
     <dt>Back to the top</dt><dd><kbd>t</kbd></dd>

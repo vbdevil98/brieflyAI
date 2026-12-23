@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}आज की ताज़ा ख़बरें हिंदी में, कम शब्दों में | BrieflyAI{% endblock %}
+{% block meta_description %}{{ day }}: भारत और दुनिया की {{ stories|length if stories|length > 1 else '' }} बड़ी ख़बरें आसान हिंदी में, लगभग {{ minutes }} मिनट में। हर ख़बर के साथ मूल रिपोर्ट का लिंक।{% endblock %}
+{% block robots_meta %}{% if stories|length < 4 %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
+{% block head_extra %}
+{% if stories|length >= 4 %}
+<script type="application/ld+json">
+{ "@context": "https://schema.org", "@type": "ItemList", "name": "आज की बड़ी ख़बरें", "inLanguage": "hi", "itemListElement": [
+  {% for a in stories %}{ "@type": "ListItem", "position": {{ loop.index }}, "url": {{ (url_for('hindi_news', _external=True) ~ '#k' ~ loop.index)|tojson }}, "name": {{ a.hindi.title|tojson }} }{{ ',' if not loop.last }}
+  {% endfor %}] }
+</script>
+{% endif %}
+{% endblock %}
+{% block content %}
+<div class="hindi-page">
+<div class="head-row" lang="hi">
+  <div class="page-head">
+    <h1 class="h2">आज की बड़ी ख़बरें</h1>
+    <p class="quiet">{{ day }}{% if stories %}। {{ stories|length }} ख़बरें, लगभग {{ minutes }} मिनट।{% endif %}</p>
+  </div>
+  {% if stories|length >= 4 %}
+  <div class="head-acts">
+    <a class="btn btn-whatsapp" data-track="share" data-method="whatsapp" href="https://wa.me/?text={{ ('*आज की बड़ी ख़बरें, ' ~ day ~ '*\n\n' ~ (stories[:6]|map(attribute='hindi')|map(attribute='title')|join('\n\n')) ~ '\n\nसारी ख़बरें हिंदी में: ' ~ url_for('hindi_news', _external=True))|urlencode }}" target="_blank" rel="noopener">{{ icon('whatsapp-logo') }}WhatsApp पर भेजें</a>
+    <button class="btn btn-soft" type="button" data-read-all data-voice="hi-IN" data-stop="रोकें" aria-pressed="false" hidden>{{ icon('headphones') }}<span>सुनें</span></button>
+  </div>
+  {% endif %}
+</div>
+{% if stories|length >= 4 %}
+<div class="hindi-list" lang="hi">
+  {% for a in stories %}
+  <article class="hindi-story rise" id="k{{ loop.index }}" data-read>
+    {% if a.urlToImage %}<div class="hindi-photo" data-photo><img src="{{ a.urlToImage|photo('cover') }}" data-full="{{ a.urlToImage }}" alt="" width="1200" height="675" {% if loop.index > 1 %}loading="lazy" {% endif %}decoding="async"></div>{% endif %}
+    <div class="hindi-words">
+      <h2><a href="{{ url_for('article_detail', article_hash_id=a.id, hl='hi') }}">{{ a.hindi.title }}</a></h2>
+      <p>{{ a.hindi.summary }}</p>
+      <div class="by"><a class="src" lang="en" href="{{ a.url }}" target="_blank" rel="noopener">{{ badge(a.source.name) }}{{ a.source.name }}</a>
+        <a class="icon-btn soft" data-track="share" data-method="whatsapp" href="https://wa.me/?text={{ ('*' ~ a.hindi.title ~ '*\n' ~ a.hindi.key_fact ~ '\n' ~ url_for('article_detail', article_hash_id=a.id, hl='hi', _external=True))|urlencode }}" target="_blank" rel="noopener" aria-label="WhatsApp पर भेजें: {{ a.hindi.title|truncate(60) }}">{{ icon('whatsapp-logo') }}</a></div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+<p class="quiet small" lang="hi" style="padding-bottom:64px">AI ने अंग्रेज़ी रिपोर्टों के सारांश लिखे और उनका हिंदी में अनुवाद किया। इनमें गलती हो सकती है, इसलिए हर ख़बर के साथ मूल रिपोर्ट का लिंक है।</p>
+{% else %}
+<div class="empty" lang="hi">
+  <p>हिंदी में ख़बरें अभी तैयार हो रही हैं। कुछ मिनट बाद फिर देखें।</p>
+  <a class="btn btn-solid" href="{{ url_for('index') }}">तब तक अंग्रेज़ी में पढ़ें</a>
+</div>
+{% endif %}
+</div>
+{% endblock %}

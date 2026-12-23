@@ -8,6 +8,8 @@
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="BrieflyAI: India's news, one minute per story">{% endif %}{% endblock %}
 {% block head_extra %}
+<script>/* Somebody who reads here already goes straight to the news; "How it works" in the menu still opens this page. */
+try{if(localStorage.getItem('brieflyai:reader')&&!location.hash&&(!document.referrer||new URL(document.referrer).origin!==location.origin)&&(performance.getEntriesByType('navigation')[0]||{}).type!=='reload')location.replace('{{ url_for('index') }}')}catch(e){}</script>
 {% set home = url_for('landing', _external=True) %}
 <link rel="preload" as="image" href="{{ asset('landing/hero-nirmahal-ghat-mobile-900.webp') }}" media="(max-width: 759px)"><link rel="preload" as="image" imagesrcset="{{ asset('landing/hero-nirmahal-ghat-1600.webp') }} 1600w, {{ asset('landing/hero-nirmahal-ghat-2400.webp') }} 2400w" imagesizes="100vw" media="(min-width: 760px)">
 <script type="application/ld+json">{{ faq_schema|tojson }}</script>
@@ -27,9 +29,10 @@
     <nav class="only-wide" aria-label="Main">
       <a href="{{ url_for('index') }}">Top stories</a>
       <a href="{{ url_for('brief') }}">Today’s brief</a>
-      <a href="#why">Why BrieflyAI</a>
+      {% if hindi_on %}<a href="{{ url_for('hindi_news') }}" lang="hi">हिंदी</a>{% endif %}
+      <a href="{{ url_for('school_assembly') }}">School assembly</a>
       <a href="#questions">Questions</a>
-      {% if session.user_id %}<a href="{{ url_for('profile') }}">Your account</a>{% else %}<a href="{{ url_for('login') }}">Sign in</a>{% endif %}
+      {% if session.user_id %}<a href="{{ url_for('profile') }}">Your account</a>{% endif %}
     </nav>
     <button class="icon-btn" type="button" data-theme-toggle aria-label="Use the dark theme">{{ icon('moon') }}</button>
     <a class="btn btn-s btn-solid only-wide" href="{{ url_for('index') }}">Read the news</a>
@@ -75,6 +78,11 @@
         </div>
       </article>
       {% endif %}{% endfor %}
+    </div>
+    <div class="doors three">
+      {% if hindi_on %}<a class="door rise" href="{{ url_for('hindi_news') }}"><span class="door-icon">{{ icon('translate') }}</span><span><b lang="hi">आज की बड़ी ख़बरें, हिंदी में</b><span>The same stories in simple Hindi</span></span>{{ icon('arrow-right') }}</a>{% endif %}
+      <a class="door rise" href="{{ url_for('school_assembly') }}"><span class="door-icon">{{ icon('student') }}</span><span><b>School assembly news</b><span>Headlines ready to read out or print</span></span>{{ icon('arrow-right') }}</a>
+      <button class="door rise" type="button" data-open="remind"><span class="door-icon">{{ icon('bell-ringing') }}</span><span><b>Remind me every day</b><span>In your own calendar, no email needed</span></span>{{ icon('arrow-right') }}</button>
     </div>
   </div>
 </section>

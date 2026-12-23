@@ -21,9 +21,13 @@
     <p>AI can misread a story or leave out something important. Treat a summary as a quick look, and open the original before you rely on it.</p>
     <p>If you find a mistake, use &ldquo;Tell us about a mistake&rdquo; under the summary, or write to <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> with the link. We correct it or take it down.</p>
 
+    <h2>In Hindi, and for school</h2>
+    <p>{% if hindi_on %}The <a href="{{ url_for('hindi_news') }}">Hindi page</a> has the day’s biggest stories, translated by AI from our English summaries. A translation that changes a number is thrown away. {% endif %}The <a href="{{ url_for('school_assembly') }}">school assembly page</a> picks headlines that are fit to be read out to children: no crime, no violence, no party quarrels.</p>
+{% if 'Community Hub' in categories %}
     <h2>The Community Hub</h2>
     <p>Readers with an account can post stories of their own. Those are marked as written by a reader, and anyone signed in can report one that breaks the <a href="{{ url_for('terms') }}#rules">rules</a>.</p>
 
+{% endif %}
     <h2>How it stays free</h2>
     <p>{% if adsense_client %}BrieflyAI may show ads from Google to pay its costs, and they are always labelled. {% endif %}Your name, email address and reading are not for sale. The <a href="{{ url_for('privacy') }}">privacy policy</a> says exactly what is kept and why.</p>
   </article>

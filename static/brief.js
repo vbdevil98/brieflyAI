@@ -4,13 +4,14 @@
   var B = window.BrieflyAI, $ = B.$, $$ = B.$$, deck = $('.deck');
   if (!deck) { return; }
   var slides = $$('.slide', deck), steps = $$('.steps a'), back = $('[data-back]'), next = $('[data-next]'), where = $('#where');
-  var stories = slides.length - 1, now = -1, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var stories = slides.length - 1, now = -1, told = false, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function go(i) { deck.scrollTo({ left: slides[Math.min(slides.length - 1, Math.max(0, i))].offsetLeft, behavior: calm ? 'auto' : 'smooth' }); }
   function at(i) {
     if (i === now) { return; }
     now = i;
     steps.forEach(function (a, n) { a.classList.toggle('seen', n <= i); if (n === i) { a.setAttribute('aria-current', 'step'); } else { a.removeAttribute('aria-current'); } });
     where.textContent = i < stories ? 'Story ' + (i + 1) + ' of ' + stories : 'All read';
+    if (i === stories && !told) { told = true; B.track('brief_finished', { stories: stories }); }
     back.disabled = i === 0; next.hidden = i >= stories;
     var sum = $('.sum', slides[i]); if (sum) { sum.classList.add('sweep'); }
     slides.forEach(function (s, n) { s.inert = n !== i; s.classList.toggle('now', n === i); });

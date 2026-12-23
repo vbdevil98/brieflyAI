@@ -258,12 +258,12 @@ dialog::backdrop { background: rgb(20 15 5 / .45); -webkit-backdrop-filter: blur
 .cover .by { margin-top: 16px; color: rgb(255 255 255 / .82); }
 .cover .src, .cover .by b { color: #fff; position: relative; z-index: 1; }
 .cover.plain { background: linear-gradient(150deg, color-mix(in srgb, var(--hue) 82%, #000), #1d190e); }
-.lead { min-height: 520px; margin-top: 16px; }
+.lead { min-height: 360px; margin-top: 16px; }
 /* On a phone the photo keeps more of its width and melts into the headline, so nobody loses half a face */
 @media (max-width: 759px) { .cover-photo img { height: 66%; object-position: 50% 30%; -webkit-mask-image: linear-gradient(180deg, #000 64%, transparent); mask-image: linear-gradient(180deg, #000 64%, transparent); } .cover-photo::after { background: linear-gradient(180deg, rgb(24 20 10 / 0) 34%, rgb(24 20 10 / .82) 62%, rgb(24 20 10 / .96) 100%); } }
 @media (max-width: 759px) { .cover-gist { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } }
 @media (min-width: 760px) {
-  .lead { min-height: 560px; border-radius: 32px; } .lead .cover-text { padding: 48px; max-width: 760px; }
+  .lead { min-height: 480px; border-radius: 32px; } .lead .cover-text { padding: 48px; max-width: 760px; }
   .lead h2 { font-size: 3rem; line-height: 1; } .lead .cover-gist { font-size: 1.125rem; line-height: 1.75rem; }
   .lead .cover-photo::after { background: linear-gradient(180deg, rgb(18 14 5 / 0) 30%, rgb(18 14 5 / .85) 100%), linear-gradient(90deg, rgb(18 14 5 / .62) 0, rgb(18 14 5 / 0) 70%); }
 }
@@ -291,11 +291,14 @@ dialog::backdrop { background: rgb(20 15 5 / .45); -webkit-backdrop-filter: blur
 .row .many { display: none !important; }
 .row .src, .row .save { position: relative; z-index: 1; }
 .row-tag { position: absolute; z-index: 1; left: 12px; top: 12px; display: none; pointer-events: none; }
-.save { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: -8px -8px -8px auto; border-radius: 12px; color: var(--quiet); transition: background-color .3s var(--ease); }
-.save:hover { background: var(--wash); color: var(--ink); }
+.save { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; background: rgb(22 18 8 / .5); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: background-color .3s var(--ease), scale .3s var(--ease); }
+.row .save { position: absolute; top: 14px; right: 14px; } .save::after { content: ""; position: absolute; inset: -6px; }
+.save:hover { background: rgb(22 18 8 / .72); } .save:active { scale: .88; }
 .save span { display: inline-flex; }
 .save .on, .save[aria-pressed="true"] .off { display: none; }
-.save[aria-pressed="true"] .on { display: inline-flex; color: var(--teal); animation: pop .5s var(--ease); }
+.save[aria-pressed="true"] .on { display: inline-flex; color: #ffcf7a; animation: pop .5s var(--ease); }
+.row.plain .save { top: auto; right: 8px; bottom: 8px; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--quiet); } .row.plain .save:hover { background: var(--wash); color: var(--ink); } .row.plain .save .on { color: var(--teal); }
+.row.plain .by { padding-right: 32px; }
 @keyframes pop { 0% { scale: .4; } 55% { scale: 1.25; } }
 /* No photo: the headline is the picture */
 .row.plain { grid-template-columns: minmax(0, 1fr); padding: 16px; background: color-mix(in srgb, var(--hue, var(--teal)) 9%, var(--card)); }
@@ -383,9 +386,9 @@ dialog::backdrop { background: rgb(20 15 5 / .45); -webkit-backdrop-filter: blur
 .dawn[data-part="evening"] .dawn-bg::after { background: linear-gradient(180deg, rgb(190 80 40 / .28) 0, rgb(70 30 50 / .4) 40%, rgb(24 14 24 / .72) 100%); }
 .dawn[data-part="night"] .dawn-bg::after { background: linear-gradient(180deg, rgb(14 20 48 / .62) 0, rgb(14 18 40 / .58) 40%, rgb(8 10 22 / .84) 100%); }
 [data-theme="dark"] .dawn-bg img { filter: brightness(.72); }
-.dawn-in { display: grid; gap: 24px; padding-top: calc(var(--bar) + 96px); padding-bottom: 16px; }
+.dawn-in { display: grid; gap: 8px; padding-top: calc(var(--bar) + 12px); padding-bottom: 16px; }
 .dawn-date { font-weight: 600; font-size: .875rem; line-height: 1.25rem; text-shadow: 0 1px 12px rgb(30 20 5 / .5); }
-.dawn h1 { margin-top: 4px; color: #fff; font-size: 3.75rem; line-height: 1; text-shadow: 0 2px 32px rgb(30 20 5 / .35); }
+.dawn h1 { color: #fff; font-size: 1.875rem; line-height: 2.25rem; text-shadow: 0 2px 32px rgb(30 20 5 / .35); }
 .dawn-big { margin-top: 12px; font-size: 1.125rem; line-height: 1.75rem; color: rgb(255 255 255 / .94); text-shadow: 0 1px 16px rgb(30 20 5 / .55); max-width: 640px; }
 .dawn-tags { display: flex; gap: 8px; margin: 16px calc(-1 * var(--gutter)) 0; padding-inline: var(--gutter); overflow-x: auto; scrollbar-width: none; }
 .dawn-tags::-webkit-scrollbar { display: none; }
@@ -396,14 +399,20 @@ dialog::backdrop { background: rgb(20 15 5 / .45); -webkit-backdrop-filter: blur
 .dawn-brief h2 { font: 400 1.5rem/2rem var(--serif); } .dawn-brief p { font-size: .875rem; line-height: 1.25rem; }
 .rings { display: flex; gap: 12px; margin-top: 16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
 .rings::-webkit-scrollbar { display: none; }
-.ring { display: block; width: 68px; text-align: center; text-decoration: none; transition: scale .3s var(--ease); }
+.ring { display: block; width: 72px; text-align: center; text-decoration: none; transition: scale .3s var(--ease); }
 .ring:active { scale: .94; }
-.ring-photo { display: block; width: 68px; height: 68px; padding: 3px; border-radius: 50%; background: conic-gradient(from 200deg, #f2a33c, #df5a35, #9a2f6b, #0e8a7c, #f2a33c); }
+.ring-photo { display: block; width: 68px; height: 68px; margin-inline: auto; padding: 3px; border-radius: 50%; background: conic-gradient(from 200deg, #f2a33c, #df5a35, #9a2f6b, #0e8a7c, #f2a33c); }
 .ring-photo img { width: 100%; height: 100%; object-fit: cover; border: 2px solid var(--card); border-radius: 50%; }
-.ring-name { display: block; margin-top: 4px; font-weight: 600; font-size: .75rem; line-height: 1rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ring-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; width: 80px; margin: 4px -4px 0; font-weight: 600; font-size: .75rem; line-height: 1rem; color: var(--ink); overflow: hidden; overflow-wrap: anywhere; }
 .ring.gone .ring-photo { background: var(--press); }
-@media (min-width: 760px) { .dawn-in { padding-top: calc(var(--bar) + 112px); padding-bottom: 32px; } .dawn h1 { font-size: 6rem; } .dawn-big { font-size: 1.25rem; } .dawn-tags { margin-inline: 0; padding: 0; } .dawn-bg img { object-position: 50% 8%; } }
-@media (min-width: 1000px) { .dawn-in { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; gap: 64px; padding-bottom: 48px; } .dawn-brief { padding: 24px 0; } .dawn-brief-head, .rings { padding-inline: 24px; } }
+@media (max-width: 759px) { /* the first headline belongs on the first screen: the greeting takes one line, the topics wait below the top story */
+  .dawn-text { display: flex; flex-direction: row-reverse; align-items: baseline; justify-content: space-between; gap: 16px; } .dawn-big, .dawn-tags { display: none; }
+  .feed { display: flex; flex-direction: column; } .feed .lead { order: -1; margin-top: 12px; } .dawn-brief { padding: 12px 0; } .dawn .rings { margin-top: 12px; }
+  .feed .lead h2 { font-size: 1.875rem; line-height: 2.25rem; }
+  .feed .lead .cover-photo::after { background: linear-gradient(180deg, rgb(24 20 10 / 0) 0, rgb(24 20 10 / .62) 38%, rgb(24 20 10 / .9) 60%, rgb(24 20 10) 72%); }
+}
+@media (min-width: 760px) { .big-picture { display: none; } .dawn-in { gap: 24px; padding-top: calc(var(--bar) + 48px); padding-bottom: 32px; } .dawn h1 { margin-top: 4px; font-size: 3.75rem; line-height: 1; } .dawn-big { font-size: 1.25rem; } .dawn-tags { margin-inline: 0; padding: 0; } .dawn-bg img { object-position: 50% 8%; } }
+@media (min-width: 1000px) { .dawn-in { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; gap: 64px; padding-bottom: 40px; } .dawn-brief { padding: 24px 0; } .dawn-brief-head, .rings { padding-inline: 24px; } }
 
 /* ---------- List pages ---------- */
 .page-head { display: grid; gap: 8px; padding: 32px 0 24px; }
@@ -425,7 +434,7 @@ dialog::backdrop { background: rgb(20 15 5 / .45); -webkit-backdrop-filter: blur
 .story-page { display: grid; grid-template-columns: minmax(0, 1fr); padding-bottom: 64px; }
 .story { min-width: 0; }
 .story-photo { position: relative; margin-inline: calc(-1 * var(--gutter)); overflow: clip; background: var(--wash); }
-.story-photo img { width: 100%; height: clamp(300px, 45svh, 480px); object-fit: cover; object-position: 50% 30%; filter: var(--photo); view-transition-name: story-photo; }
+.story-photo img { width: 100%; height: clamp(216px, 32svh, 320px); object-fit: cover; object-position: 50% 30%; filter: var(--photo); view-transition-name: story-photo; }
 .story-photo::after { content: ""; position: absolute; inset: 0 0 auto; height: 160px; background: linear-gradient(180deg, rgb(18 14 5 / .4), rgb(18 14 5 / 0)); pointer-events: none; }
 .story-photo figcaption { position: absolute; right: 16px; bottom: 40px; padding: 4px 8px; border-radius: 8px; background: rgb(22 18 8 / .5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; font-size: .75rem; line-height: 1rem; }
 .story-head { position: relative; padding-top: 32px; }
@@ -615,7 +624,7 @@ td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 .foot-bg img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 100%; filter: var(--photo); }
 .foot-card { max-width: 1200px; margin: 0 auto; padding: 24px; border-radius: 32px; --glass: color-mix(in srgb, var(--card) 80%, transparent); }
 .foot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-.foot-grid > :first-child, .foot-grid > :last-child { grid-column: 1 / -1; }
+.foot-grid > :first-child, .foot-grid > :last-child { grid-column: 1 / -1; } .foot-grid .btn { margin-top: 12px; }
 .foot h2 { margin-bottom: 4px; font-size: .875rem; line-height: 1.25rem; font-weight: 700; }
 .foot li a { display: inline-block; padding: 4px 0; text-decoration: none; }
 .foot li a:hover { color: var(--ink); text-decoration: underline; }
@@ -777,3 +786,69 @@ td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
   body { color: #000; background: #fff; font-size: 12pt; } .over main { margin: 0; }
   .story-page { display: block; padding: 0; } .story-photo { margin: 0; max-width: 60%; } .story-photo img { height: auto; }
 }
+
+/* --- Ways into the site: Hindi, school --- */
+.doors { display: grid; gap: 12px; margin-top: 24px; }
+.door { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 24px; background: var(--card); color: var(--ink); text-decoration: none; transition: border-color .3s var(--ease), scale .3s var(--ease); }
+.door:hover { border-color: var(--edge); } .door:active { scale: .985; }
+.door-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: var(--wash); color: var(--teal); }
+button.door { width: 100%; text-align: left; font: inherit; } .band .doors { margin-top: 0; }
+.door b { display: block; font-weight: 700; } .door b + span { display: block; font-size: .875rem; line-height: 1.25rem; color: var(--quiet); }
+.big-picture { margin-top: 32px; } .big-picture p { margin: 8px 0 16px; font-size: 1.125rem; line-height: 1.75rem; color: var(--ink); }
+@media (min-width: 760px) { .doors { grid-template-columns: 1fr 1fr; gap: 24px; } .door:only-child { grid-column: 1 / -1; } }
+@media (min-width: 1000px) { .doors.three { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; } }
+
+/* --- Hindi: the device's own Devanagari letters, with the room above and below that they need --- */
+[lang="hi"] { font-family: "Kohinoor Devanagari", "Noto Sans Devanagari", "Nirmala UI", "Mangal", var(--sans), sans-serif; letter-spacing: 0; }
+.story h1[lang="hi"] { font-family: "Kohinoor Devanagari", "Noto Sans Devanagari", "Nirmala UI", "Mangal", sans-serif; letter-spacing: 0; font-weight: 700; font-size: 1.5rem; line-height: 2.25rem; }
+.said[lang="hi"] .answer { line-height: 2rem; } .said[lang="hi"] .takes { line-height: 1.75rem; } .said[lang="hi"] .byline { line-height: 1.5rem; }
+.ai-tools { display: flex; gap: 8px; } .said { display: contents; } .said[hidden] { display: none; }
+@media (min-width: 1000px) { .story h1[lang="hi"] { font-size: 2.25rem; line-height: 3rem; } .said[lang="hi"] .answer { line-height: 2.5rem; } }
+
+/* --- The end of a story: other newsrooms, and the next one --- */
+.others { margin-top: 40px; } .others ul { margin-top: 12px; }
+.others li { position: relative; padding: 12px 0; border-top: 1px solid var(--line); } .others li:first-child { border-top: 0; }
+.others .t { display: block; font-weight: 600; color: var(--ink); text-decoration: none; } .others .t::after { content: ""; position: absolute; inset: 0; } .others li:hover .t { text-decoration: underline; }
+.others .by { margin-top: 4px; }
+.next-up { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; margin-top: 32px; padding: 12px 16px 12px 12px; border-radius: 24px; background: var(--solid); color: var(--on-solid); text-decoration: none; transition: scale .3s var(--ease); }
+.next-up[hidden] { display: none; } .next-up:active { scale: .985; } .next-up:not(:has(.next-photo)) { padding-left: 24px; }
+.next-photo { width: 88px; height: 88px; border-radius: 12px; overflow: clip; } .next-photo img { width: 100%; height: 100%; object-fit: cover; }
+.next-words b { display: block; margin-bottom: 4px; font-size: .875rem; line-height: 1.25rem; font-weight: 600; color: inherit; opacity: .8; } .next-words span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; }
+
+/* --- Times for the reminder --- */
+.times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 24px 0 8px; padding: 0; border: 0; }
+.times label { position: relative; } .times input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.times span { display: block; padding: 12px 8px; border: 1px solid var(--edge); border-radius: 16px; text-align: center; font-weight: 600; transition: background-color .3s var(--ease), color .3s var(--ease); }
+.times input:checked + span { background: var(--solid); border-color: var(--solid); color: var(--on-solid); } .times input:focus-visible + span { outline: 3px solid var(--teal); outline-offset: 2px; }
+
+/* --- The news in Hindi --- */
+.head-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.page-head h1[lang="hi"], [lang="hi"] .h2 { font-family: "Kohinoor Devanagari", "Noto Sans Devanagari", "Nirmala UI", "Mangal", sans-serif; font-weight: 700; letter-spacing: 0; font-size: 1.875rem; line-height: 2.75rem; }
+.hindi-list { display: grid; gap: 16px; padding: 24px 0 32px; }
+.hindi-story { position: relative; overflow: clip; border: 1px solid var(--line); border-radius: 24px; background: var(--card); transition: border-color .3s var(--ease); }
+.hindi-photo img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.hindi-words { padding: 16px; } .hindi-words h2 { font: inherit; font-weight: 700; font-size: 1.25rem; line-height: 2rem; } .hindi-words h2 a { color: var(--ink); text-decoration: none; } .hindi-words h2 a::after { content: ""; position: absolute; inset: 0; }
+.hindi-words p { margin-top: 8px; font-size: 1.125rem; line-height: 2rem; color: var(--text); } .hindi-words .by { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; } .hindi-words .by a { position: relative; z-index: 1; }
+.speaking { border-color: var(--teal); }
+@media (min-width: 760px) {
+  .page-head h1[lang="hi"], [lang="hi"] .h2 { font-size: 3rem; line-height: 4rem; }
+  .hindi-list { gap: 24px; } .hindi-story { display: grid; grid-template-columns: 320px minmax(0, 1fr); } .hindi-story:not(:has(.hindi-photo)) { grid-template-columns: 1fr; }
+  .hindi-photo img { height: 100%; aspect-ratio: auto; min-height: 220px; } .hindi-words { padding: 24px; } .hindi-words h2 { font-size: 1.5rem; line-height: 2.25rem; }
+}
+.hindi-page { max-width: 960px; margin-inline: auto; }
+
+/* --- School assembly: one sheet of paper --- */
+.school { max-width: 760px; margin-inline: auto; padding-bottom: 64px; } .school .lede { margin-top: 8px; color: var(--ink); } .school .lede + .quiet { margin-top: 8px; }
+.school-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
+.sheet { padding: 24px 16px; border: 1px solid var(--line); border-radius: 24px; background: var(--card); }
+.sheet section + section { margin-top: 32px; } .sheet h2 { display: flex; align-items: center; gap: 12px; } .sheet h2 .i { color: var(--hue, var(--teal)); }
+.sheet ol { margin-top: 12px; padding: 0; list-style: none; counter-reset: n; }
+.sheet li { position: relative; padding: 12px 0 12px 40px; border-top: 1px solid var(--line); } .sheet li:first-child { border-top: 0; }
+.sheet li::before { content: attr(value); position: absolute; left: 0; top: 12px; width: 28px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--teal); }
+.sheet li p { font-size: 1.125rem; line-height: 1.75rem; color: var(--ink); } .sheet li a { display: inline-block; margin-top: 4px; font-size: .875rem; line-height: 1.25rem; }
+.sheet li.speaking, .sheet .thought.speaking { background: linear-gradient(var(--marker), var(--marker)) 0 0 / 4px 100% no-repeat; }
+[lang="hi"] .sheet li p { line-height: 2rem; } [lang="hi"] .sheet h2 { font-family: inherit; font-weight: 700; font-size: 1.25rem; line-height: 2rem; letter-spacing: 0; }
+.thought blockquote { margin: 12px 0 4px; font: 400 1.5rem/2rem var(--serif); color: var(--ink); } [lang="hi"] .thought blockquote { font-family: inherit; font-weight: 600; font-size: 1.25rem; line-height: 2.25rem; }
+.school-more { margin-top: 24px; } .school-more .small { margin-top: 12px; }
+@media (min-width: 760px) { .sheet { padding: 40px; } }
+@media print { .school-acts, .school-more, .page-head .quiet, .sheet li a, .foot, .doors { display: none !important; } .school { max-width: none; } .sheet { border: 0; padding: 0; background: none; } .sheet li { break-inside: avoid; padding-block: 6px; } .sheet section + section { margin-top: 16px; } }

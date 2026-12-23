@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Saved Stories on This Device | BrieflyAI{% endblock %}
+{% block meta_description %}The stories you saved on this device, ready to read later, also without internet.{% endblock %}
+{% block robots_meta %}<meta name="robots" content="noindex, follow">{% endblock %}
+{% block content %}
+<div class="head-row">
+  <div class="page-head"><h1 class="h2">Saved stories</h1><p class="quiet" id="saved-count">Kept on this device only. They also open without internet.</p></div>
+  <button class="btn btn-soft" type="button" id="saved-clear" hidden>{{ icon('trash') }}Clear the list</button>
+</div>
+<div class="list">
+  <div class="rows" id="saved-list"></div>
+  <div class="empty" id="saved-none" hidden>
+    <p>Nothing saved yet. Tap the bookmark {{ icon('bookmark-simple') }} on any story and it waits for you here, no account needed.</p>
+    <a class="btn btn-solid" href="{{ url_for('index') }}">See today’s top stories</a>
+  </div>
+  <noscript><p class="empty">Saving stories needs JavaScript, which is switched off in this browser.</p></noscript>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('saved.js') }}" defer></script>{% endblock %}

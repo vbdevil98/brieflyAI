@@ -35,6 +35,11 @@
     }, function () { throw new Error('No connection. Check your internet and try again.'); });
   };
 
+  /* --- What readers use, for the visitor counts (nothing about who they are) --- */
+  var untold = [];
+  B.track = function (name, details) { if (window.gtag) { window.gtag('event', name, details || {}); } else if (doc.body.dataset.ga) { untold.push([name, details || {}]); } };
+  doc.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-track]'); if (t) { B.track(t.dataset.track, { method: t.dataset.method, content_type: location.pathname.split('/')[1] || 'front' }); } });
+
   /* --- Messages --- */
   function closeNote(note) { if (note && note.parentNode) { note.remove(); } }
   B.say = function (text, seconds) {
@@ -150,20 +155,56 @@
     });
   }, 60000);
 
-  /* --- Saving stories --- */
+  /* --- Saving stories: in the account when signed in, otherwise on this device --- */
+  var member = doc.body.dataset.user === 'yes', SHELF = 'brieflyai-saved';
+  B.kept = {
+    all: function () { try { var l = JSON.parse(B.store.get('saved') || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } },
+    has: function (id) { return B.kept.all().some(function (s) { return s.id === id; }); },
+    add: function (s) {
+      B.store.set('saved', JSON.stringify([s].concat(B.kept.all().filter(function (o) { return o.id !== s.id; })).slice(0, 200)));
+      if (window.caches) { caches.open(SHELF).then(function (c) { return c.add(s.url); }).catch(function () { /* readable online only */ }); }
+      return B.kept.has(s.id);
+    },
+    drop: function (id) {
+      B.store.set('saved', JSON.stringify(B.kept.all().filter(function (s) {
+        if (s.id === id && window.caches) { caches.open(SHELF).then(function (c) { return c.delete(s.url); }).catch(function () { /* nothing kept */ }); }
+        return s.id !== id;
+      })));
+    },
+    clear: function () { B.store.drop('saved'); if (window.caches) { caches.delete(SHELF); } }
+  };
+  function showSaved(b, on) {
+    var words = $('span:not(.sr)', b);
+    b.setAttribute('aria-pressed', String(on)); if (words && b.classList.contains('save-text')) { words.textContent = on ? 'Saved' : 'Save'; }
+  }
   B.save = function (b) {
     var d = b.dataset;
+    if (!member) {
+      var on = !B.kept.has(d.save);
+      if (on) {
+        if (!B.kept.add({ id: d.save, url: '/article/' + d.save, title: d.title, source: d.source, image: d.image, at: d.published })) { B.say('This browser does not allow saving, for example in a private window.'); return; }
+        B.track('save_story', { item_id: d.save });
+      } else { B.kept.drop(d.save); }
+      $$('[data-save="' + d.save + '"]').forEach(function (same) { showSaved(same, on); });
+      B.say(on ? 'Saved on this device. Find it under Saved.' : 'Removed from saved stories.', 3);
+      return;
+    }
     b.setAttribute('aria-busy', 'true');
     B.post('/toggle_bookmark/' + encodeURIComponent(d.save), {
       is_community_article: d.community || 'false', title: d.title, source_name: d.source, image_url: d.image, description: d.description, published_at: d.published
     }).then(function (data) {
-      var on = data.status === 'added', words = $('span:not(.sr)', b);
-      b.setAttribute('aria-pressed', String(on));
-      if (words) { words.textContent = on ? 'Saved' : 'Save'; }
-      B.say(data.message, 3);
+      showSaved(b, data.status === 'added'); B.say(data.message, 3);
     }).catch(function (err) { B.say(err.message); }).finally(function () { b.removeAttribute('aria-busy'); });
   };
   doc.addEventListener('click', function (e) { var b = e.target.closest('[data-save]'); if (b) { e.preventDefault(); B.save(b); } });
+  if (!member) { $$('[data-save]').forEach(function (b) { if (B.kept.has(b.dataset.save)) { showSaved(b, true); } }); }
+  else if (B.kept.all().length) { /* just signed in: the list from this device joins the account */
+    var moving = B.kept.all().reverse(), moved = 0;
+    moving.reduce(function (before, s) {
+      return before.then(function () { return B.post('/toggle_bookmark/' + encodeURIComponent(s.id), { only: 'add', title: s.title, source_name: s.source, image_url: s.image, published_at: s.at }); })
+        .then(function () { moved++; B.kept.drop(s.id); }, function () { /* stays on the device */ });
+    }, Promise.resolve()).then(function () { if (moved) { B.say(moved + (moved === 1 ? ' saved story' : ' saved stories') + ' from this device joined your account.'); } });
+  }
 
   /* --- Stories you opened on this device. Never leaves the browser. --- */
   B.recent = {
@@ -251,11 +292,10 @@
         d: function () { $('[data-theme-toggle]').click(); },
         t: function () { scrollTo({ top: 0, behavior: 'smooth' }); },
         b: function () { var s = $('.story [data-save]'); if (s) { s.click(); } },
-        c: function () { var c = $('#comments'); if (c) { c.scrollIntoView({ behavior: 'smooth' }); } },
         g: function () { g = Date.now(); }
       };
-      if (g && Date.now() - g < 1200 && (k === 'h' || k === 'p' || k === 'b')) {
-        g = 0; e.preventDefault(); location.href = { h: '/news', p: '/profile', b: '/brief' }[k]; return;
+      if (g && Date.now() - g < 1200 && (k === 'h' || k === 's' || k === 'b')) {
+        g = 0; e.preventDefault(); location.href = { h: '/news', s: doc.body.dataset.saved, b: '/brief' }[k]; return;
       }
       if (k === 'j' || k === 'k') {
         var links = $$('.lead h2 a, .row h2 a, .row h3 a, .mini h3 a'), i = links.indexOf(el), next = links[k === 'j' ? i + 1 : Math.max(0, i - 1)];
@@ -267,6 +307,9 @@
   })();
 
   /* --- The photo you tapped grows into the story (browsers that support it) --- */
+  ['pageswap', 'pagereveal'].forEach(function (moment) { /* a skipped animation is not an error */
+    addEventListener(moment, function (e) { if (e.viewTransition) { ['ready', 'finished', 'updateCallbackDone'].forEach(function (p) { if (e.viewTransition[p]) { e.viewTransition[p].catch(function () { /* skipped */ }); } }); } });
+  });
   addEventListener('pageswap', function (e) {
     if (!e.viewTransition || !e.activation || !e.activation.entry.url) { return; }
     var path = new URL(e.activation.entry.url).pathname;
@@ -276,7 +319,7 @@
       var pic = $('img', a.closest('article')), r = pic && pic.getBoundingClientRect();
       if (r && r.bottom > 0 && r.top < innerHeight) { img = pic; }
     });
-    if (img) { img.style.viewTransitionName = 'story-photo'; e.viewTransition.finished.finally(function () { img.style.viewTransitionName = ''; }); }
+    if (img) { img.style.viewTransitionName = 'story-photo'; e.viewTransition.finished.catch(function () { /* skipped */ }).then(function () { img.style.viewTransitionName = ''; }); }
   });
 
   /* --- Sentence that lights up as it is read (front page) --- */
@@ -345,6 +388,43 @@
     item.addEventListener('click', function () { if (ask) { ask.prompt(); ask = null; item.closest('li').hidden = true; } else { $('#install').showModal(); } });
   })();
 
+  /* --- A reminder every day, from the phone's own calendar --- */
+  (function () {
+    var go = $('[data-remind]'); if (!go) { return; }
+    var android = /Android/.test(navigator.userAgent);
+    function link() {
+      var at = $('[name="remind-at"]:checked').value, day = new Date(Date.now() + 864e5 + 198e5).toISOString().slice(0, 10).replace(/-/g, ''), end = at.slice(0, 2) + '05';
+      go.href = android ? 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Today’s news in 5 minutes') + '&dates=' + day + 'T' + at + '00/' + day + 'T' + end + '00&ctz=Asia/Kolkata&recur=' + encodeURIComponent('RRULE:FREQ=DAILY') + '&details=' + encodeURIComponent('Your brief is ready: ' + go.dataset.remind)
+        : '/daily-reminder.ics?at=' + at;
+      if (android) { go.target = '_blank'; go.rel = 'noopener'; }
+    }
+    $$('[name="remind-at"]').forEach(function (r) { r.addEventListener('change', link); }); link();
+    go.addEventListener('click', function () { B.track('reminder_set', { at: $('[name="remind-at"]:checked').value }); setTimeout(function () { $('#remind').close(); }, 400); });
+  })();
+
+  /* --- Copy a prepared text, print, read a whole page aloud --- */
+  $$('[data-print]').forEach(function (b) { b.addEventListener('click', function () { B.track('print', {}); window.print(); }); });
+  $$('[data-copy-text]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      navigator.clipboard.writeText(doc.getElementById(b.dataset.copyText).value).then(function () { B.say(b.dataset.done, 3); B.track('share', { method: 'copy', content_type: location.pathname.split('/')[1] }); },
+        function () { B.say('Copying is not allowed in this browser. Use Print or WhatsApp instead.'); });
+    });
+  });
+  (function () {
+    var b = $('[data-read-all]'); if (!b || !('speechSynthesis' in window)) { return; }
+    var parts = $$('[data-read]'), words = $('span', b), start = words.textContent, on = false; b.hidden = false;
+    function set(v) { on = v; b.setAttribute('aria-pressed', String(v)); words.textContent = v ? b.dataset.stop : start; $('use', b).setAttribute('href', doc.body.dataset.icons + (v ? '#stop' : '#headphones')); parts.forEach(function (p) { p.classList.remove('speaking'); }); }
+    function read(i) {
+      if (!on) { return; } if (i >= parts.length) { set(false); return; }
+      parts.forEach(function (p, n) { p.classList.toggle('speaking', n === i); }); parts[i].scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+      var u = new SpeechSynthesisUtterance($$('h2, p:not(.quiet), blockquote', parts[i]).map(function (x) { return x.textContent.trim(); }).join('. ')); u.lang = b.dataset.voice;
+      u.onend = function () { setTimeout(function () { read(i + 1); }, 400); }; u.onerror = function () { set(false); }; speechSynthesis.speak(u);
+    }
+    b.addEventListener('click', function () { speechSynthesis.cancel(); if (on) { set(false); } else { set(true); B.track('listen', { content_type: location.pathname.split('/')[1] }); read(0); } });
+    addEventListener('pagehide', function () { speechSynthesis.cancel(); });
+  })();
+  if (!$('.hero')) { B.store.set('reader', '1'); } /* somebody who reads: the front page then opens the news at once */
+
   /* --- "Back" goes back to where you were, not always to the news --- */
   $$('[data-back-link]').forEach(function (a) {
     a.addEventListener('click', function (e) {
@@ -359,7 +439,7 @@
       var ga = doc.body.dataset.ga;
       if (ga) {
         window.dataLayer = window.dataLayer || []; window.gtag = function () { window.dataLayer.push(arguments); };
-        window.gtag('js', new Date()); window.gtag('config', ga);
+        window.gtag('js', new Date()); window.gtag('config', ga); untold.splice(0).forEach(function (t) { window.gtag('event', t[0], t[1]); });
         var s = doc.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ga; doc.head.appendChild(s);
       }
       if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').catch(function () { /* works without it */ }); }

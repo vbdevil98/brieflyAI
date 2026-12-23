@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% set here = url_for('school_assembly_hindi' if hindi else 'school_assembly', _external=True) %}
+{% block title %}{% if hindi %}स्कूल असेंबली न्यूज़ आज, {{ short_date }}: मुख्य समाचार | BrieflyAI{% else %}School Assembly News Headlines Today, {{ short_date }} | BrieflyAI{% endif %}{% endblock %}
+{% block meta_description %}{% if hindi %}{{ date }} की स्कूल असेंबली के लिए {{ count }} मुख्य समाचार: देश, दुनिया, खेल और विज्ञान, आज के विचार के साथ। पढ़ने, कॉपी करने या प्रिंट करने के लिए तैयार।{% else %}{{ count }} headlines for school assembly on {{ date }}: India, world, business, sports and science in one sentence each, with a thought for the day. Copy or print them.{% endif %}{% endblock %}
+{% block robots_meta %}{% if not ready %}<meta name="robots" content="noindex, follow">{% endif %}
+<link rel="alternate" hreflang="en-IN" href="{{ url_for('school_assembly', _external=True) }}"><link rel="alternate" hreflang="hi-IN" href="{{ url_for('school_assembly_hindi', _external=True) }}">{% endblock %}
+{% block head_extra %}
+{% if ready %}
+<script type="application/ld+json">
+{ "@context": "https://schema.org", "@type": "ItemList", "name": {{ (('स्कूल असेंबली न्यूज़, ' if hindi else 'School assembly news, ') ~ date)|tojson }}, "inLanguage": "{{ 'hi' if hindi else 'en-IN' }}", "numberOfItems": {{ count }}, "itemListElement": [
+  {% set ns = namespace(n=0) %}{% for s in sections %}{% for l in s.lines %}{% set ns.n = ns.n + 1 %}{ "@type": "ListItem", "position": {{ ns.n }}, "name": {{ l.text|tojson }} }{{ ',' if ns.n < count }}
+  {% endfor %}{% endfor %}] }
+</script>
+{% endif %}
+{% endblock %}
+{% block content %}
+<div class="school"{% if hindi %} lang="hi"{% endif %}>
+  <div class="page-head">
+    <h1 class="h2">{{ 'स्कूल असेंबली की ख़बरें' if hindi else 'School assembly news' }}</h1>
+    <p class="lede"><time datetime="{{ day_iso }}">{{ date }}</time></p>
+    <p class="quiet">{% if hindi %}{% if ready %}{{ count }} ख़बरें, ज़ोर से पढ़ने में लगभग {{ minutes }} मिनट। {% endif %}अपराध, हिंसा और दलों के झगड़ों की ख़बरें इसमें नहीं हैं।{% else %}{% if ready %}{{ count }} headlines, about {{ minutes }} minute{{ 's' if minutes != 1 }} to read out. {% endif %}Crime, violence and party quarrels are left out.{% endif %}</p>
+  </div>
+  {% if ready %}
+  <div class="school-acts" role="group" aria-label="{{ 'इन ख़बरों को' if hindi else 'Use these headlines' }}">
+    <button class="btn btn-solid" type="button" data-copy-text="school-text" data-done="{{ 'कॉपी हो गया।' if hindi else 'Copied. Paste it anywhere.' }}">{{ icon('copy') }}{{ 'सब कॉपी करें' if hindi else 'Copy all' }}</button>
+    <a class="btn btn-whatsapp" data-track="share" data-method="whatsapp" href="https://wa.me/?text={{ as_text|urlencode }}" target="_blank" rel="noopener">{{ icon('whatsapp-logo') }}{{ 'WhatsApp पर भेजें' if hindi else 'Send on WhatsApp' }}</a>
+    <button class="btn btn-soft" type="button" data-print>{{ icon('printer') }}{{ 'प्रिंट करें' if hindi else 'Print' }}</button>
+    <button class="btn btn-soft" type="button" data-read-all data-voice="{{ 'hi-IN' if hindi else 'en-IN' }}" data-stop="{{ 'रोकें' if hindi else 'Stop' }}" aria-pressed="false" hidden>{{ icon('headphones') }}<span>{{ 'सुनें' if hindi else 'Listen' }}</span></button>
+  </div>
+  <textarea id="school-text" hidden readonly>{{ as_text }}</textarea>
+  <div class="sheet">
+    {% set ns = namespace(n=0) %}
+    {% for s in sections %}
+    <section aria-labelledby="s-{{ s.slug }}">
+      <h2 class="h4" id="s-{{ s.slug }}" data-topic="{{ s.slug }}">{{ icon(topic_icons[s.slug]) }}{{ s.label }}</h2>
+      <ol start="{{ ns.n + 1 }}">
+        {% for l in s.lines %}{% set ns.n = ns.n + 1 %}
+        <li data-read value="{{ ns.n }}"><p>{{ l.text|curly }}</p><a class="quiet" lang="en" href="{{ url_for('article_detail', article_hash_id=l.story.id, hl='hi' if hindi else none) }}">{{ l.story.source.name }}</a></li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endfor %}
+    <section class="thought" data-read aria-labelledby="s-thought">
+      <h2 class="h4" id="s-thought">{{ icon('lightbulb') }}{{ 'आज का विचार' if hindi else 'Thought for the day' }}</h2>
+      <blockquote>{{ thought }}</blockquote><p class="quiet">{{ thought_by }}</p>
+    </section>
+  </div>
+  {% else %}
+  <div class="empty"><p>{{ 'अगली असेंबली की ख़बरें अभी तैयार हो रही हैं। कुछ मिनट बाद फिर देखें।' if hindi else 'The headlines for the next assembly are being chosen. Come back in a few minutes.' }}</p><a class="btn btn-solid" href="{{ url_for('index') }}">{{ 'आज की ख़बरें' if hindi else 'See today’s top stories' }}</a></div>
+  {% endif %}
+  <div class="school-more">
+    {% if hindi %}<a class="plain-link" lang="en" href="{{ url_for('school_assembly') }}">Read these headlines in English</a>
+    {% elif hindi_on and other_ready %}<a class="plain-link" lang="hi" href="{{ url_for('school_assembly_hindi') }}">यही ख़बरें हिंदी में पढ़ें</a>{% endif %}
+    <p class="quiet small">{% if hindi %}यह पन्ना हर स्कूल दिन के लिए अपने आप नया होता है: दोपहर दो बजे से अगले दिन की असेंबली के लिए। वाक्य AI ने मूल रिपोर्टों से लिखे हैं, इसलिए पढ़ने से पहले एक बार देख लें।{% else %}This page renews itself for every school day, from two in the afternoon for the next morning. AI wrote the sentences from the newsrooms’ reports, so read them once before you read them out.{% endif %}</p>
+  </div>
+</div>
+{% endblock %}

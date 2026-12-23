@@ -4,8 +4,8 @@
 {% block robots_meta %}{% if not article or (not is_community_article and not article.groq_summary) %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
 {% block meta_description %}{% if article %}{{ (article.groq_summary or article.description or 'India news in short, from BrieflyAI.')|striptags|truncate(155) }}{% else %}This story is no longer on BrieflyAI.{% endif %}{% endblock %}
 {% block og_type %}article{% endblock %}
-{% block og_title %}{% if article %}{{ article.title }}{% else %}Story not found{% endif %}{% endblock %}
-{% block og_description %}{% if article %}{{ (article.groq_summary or article.description or 'India news in short, from BrieflyAI.')|striptags|truncate(200) }}{% else %}This story is no longer on BrieflyAI.{% endif %}{% endblock %}
+{% block og_title %}{% if in_hindi %}{{ hindi.title }}{% elif article %}{{ article.title }}{% else %}Story not found{% endif %}{% endblock %}
+{% block og_description %}{% if in_hindi %}{{ hindi.summary|truncate(200) }}{% elif article %}{{ (article.groq_summary or article.description or 'India news in short, from BrieflyAI.')|striptags|truncate(200) }}{% else %}This story is no longer on BrieflyAI.{% endif %}{% endblock %}
 {% block og_image %}{% set photo = (article.image_url if is_community_article else article.urlToImage) if article else none %}
 {% if photo %}<meta property="og:image" content="{{ photo }}">
 <meta property="og:image:alt" content="{{ article.title|truncate(100) }}">
@@ -55,9 +55,10 @@
 {% if not article %}
 <div class="empty">
   <h1 class="h2">This story is no longer here</h1>
-  <p>We keep stories for {{ story_days }} days. This one has passed that, or the address is not quite right.</p>
+  <p>It was removed after a while, or the address is not quite right. This is what matters today.</p>
   <div class="cta" style="margin:0"><a class="btn btn-solid" href="{{ url_for('index') }}">See today’s top stories</a><a class="plain-link" href="{{ url_for('brief') }}">Read today’s brief</a></div>
 </div>
+{% if today %}<div class="rows" style="padding-bottom:64px">{% for art in today %}{% set row_level = 2 %}{% include "_row.html" %}{% endfor %}</div>{% endif %}
 {% else %}
 {% set comm = is_community_article %}
 {% set photo = article.image_url if comm else article.urlToImage %}
@@ -68,7 +69,7 @@
 {% set topic = topic_labels.get(article.topic) if not comm and article.topic else none %}
 {% if comm %}<div class="progress" aria-hidden="true"><span></span></div>{% endif %}
 <div class="story-page">
-<article class="story" data-id="{{ key }}" data-source="{{ source }}" data-size="normal" data-topic="{{ article.topic if not comm and article.topic else '' }}">
+<article class="story" data-id="{{ key }}" data-source="{{ source }}" data-size="normal"{% if in_hindi %} data-lang="hi"{% endif %} data-topic="{{ article.topic if not comm and article.topic else '' }}">
   {% if photo %}
   <figure class="story-photo" data-photo>
     <img src="{{ photo|photo('cover') }}" data-full="{{ photo }}" alt="" width="1200" height="675" fetchpriority="high">
@@ -81,7 +82,7 @@
       {% if comm %}<a class="tag" href="{{ url_for('index', category_name='Community Hub') }}">{{ icon('users-three', True) }}Community Hub</a>{% endif %}
       {% if published %}{% set c = published|clock %}<time class="tag plain-tag" datetime="{{ published|iso }}" title="{{ published|when }}"{{ ' data-ago' if 'ago' in c }}>{{ c }}</time>{% endif %}
     </p>
-    <h1>{{ article.title|curly }}</h1>
+    <h1{% if in_hindi %} lang="hi"{% endif %}>{{ hindi.title if in_hindi else article.title|curly }}</h1>
     <p class="by">
       {% if comm %}{% if article.author %}<span>by <a class="src" href="{{ url_for('public_profile', username=article.author.username) }}">{{ badge(source) }}{{ source }}</a>, a reader</span>{% else %}<span>by a reader</span>{% endif %}
       {% else %}<a class="src" href="{{ article.url }}" target="_blank" rel="noopener">{{ badge(source) }}{{ source }}</a>{% endif %}
@@ -94,17 +95,28 @@
     <p class="answer">{{ article.key_fact or article.description }}</p>
     {% elif article.key_fact or groq_client %}
     <section class="ai" aria-labelledby="ai-title">
-      <div class="ai-head"><h2 id="ai-title">{{ icon('sparkle-fill') }}AI summary</h2><button class="btn btn-s btn-soft" type="button" data-listen aria-pressed="false" hidden>{{ icon('headphones', True) }}<span>Listen</span></button></div>
+      <div class="ai-head"><h2 id="ai-title">{{ icon('sparkle-fill') }}AI summary</h2><div class="ai-tools">
+        {% if hindi_on %}<button class="btn btn-s btn-soft" type="button" data-hindi aria-pressed="{{ 'true' if in_hindi else 'false' }}"{% if not article.key_fact %} hidden{% endif %}><span lang="{{ 'en' if in_hindi else 'hi' }}">{{ 'English' if in_hindi else 'हिंदी' }}</span></button>{% endif %}
+        <button class="btn btn-s btn-soft" type="button" data-listen aria-pressed="false" hidden>{{ icon('headphones', True) }}<span>Listen</span></button></div></div>
+      {% if hindi %}
+      <div class="said" id="in-hindi" lang="hi" data-title="{{ hindi.title }}"{% if not in_hindi %} hidden{% endif %}>
+        <p class="answer sweep"><mark>{{ hindi.key_fact }}</mark>{% if hindi.rest %}<span class="rest"> {{ hindi.rest }}</span>{% endif %}</p>
+        {% if hindi.points %}<h3 class="takes-title">मुख्य बातें</h3><ul class="takes">{% for t in hindi.points %}<li>{{ icon('check-circle-fill') }}<span>{{ t }}</span></li>{% endfor %}</ul>{% endif %}
+        <p class="byline">AI ने {{ source }} की रिपोर्ट से सारांश लिखा और उसका हिंदी में अनुवाद किया। इसमें गलती हो सकती है।</p>
+      </div>
+      {% endif %}
       {% if article.key_fact %}
+      <div class="said" id="in-english" data-title="{{ article.title|curly }}"{% if in_hindi %} hidden{% endif %}>
       <p class="answer sweep"><mark>{{ article.key_fact }}</mark>{% if article.rest %}<span class="rest"> {{ article.rest }}</span>{% endif %}</p>
       {% if takeaways %}<h3 class="takes-title">Key takeaways</h3><ul class="takes">{% for t in takeaways %}<li>{{ icon('check-circle-fill') }}<span>{{ t }}</span></li>{% endfor %}</ul>{% endif %}
+      </div>
       {% else %}
       <div id="writing" role="status">
         <div class="writing-bar"></div><div class="writing-bar"></div><div class="writing-bar"></div>
         <p class="byline">Our AI is reading the full report. This takes a few seconds.</p>
       </div>
       {% endif %}
-      <p class="byline" id="by-ai"{{ '' if article.key_fact else ' hidden' }}>AI wrote this from {{ source }}'s report, and AI can be wrong. <a href="mailto:{{ contact_email }}?subject={{ 'Mistake in a summary'|urlencode }}&amp;body={{ ('The summary on this page has a mistake:\n' ~ address ~ '\n\nWhat is wrong: ')|urlencode }}">Tell us about a mistake</a></p>
+      <p class="byline" id="by-ai"{{ '' if article.key_fact and not in_hindi else ' hidden' }}>AI wrote this from {{ source }}'s report, and AI can be wrong. <a href="mailto:{{ contact_email }}?subject={{ 'Mistake in a summary'|urlencode }}&amp;body={{ ('The summary on this page has a mistake:\n' ~ address ~ '\n\nWhat is wrong: ')|urlencode }}">Tell us about a mistake</a></p>
     </section>
     {% if not article.key_fact and article.blurb %}<p id="blurb" class="blurb">{{ article.blurb|truncate(420) }}</p>{% endif %}
     {% elif article.blurb %}
@@ -116,16 +128,14 @@
     {% else %}
     <div class="actions">
       <a class="btn btn-solid btn-big" href="{{ article.url }}" target="_blank" rel="noopener"><span>Read <span class="roomy">the full story </span>at {{ source }}</span>{{ icon('arrow-up-right', True) }}</a>
-      <a class="btn btn-whatsapp btn-big" href="https://wa.me/?text={{ ('*' ~ article.title ~ '*\n' ~ ((article.key_fact ~ '\n') if article.key_fact else '') ~ address)|urlencode }}" target="_blank" rel="noopener">{{ icon('whatsapp-logo') }}<span>Send<span class="roomy"> on WhatsApp</span></span></a>
+      <a class="btn btn-whatsapp btn-big" data-track="share" data-method="whatsapp" href="https://wa.me/?text={{ ('*' ~ article.title ~ '*\n' ~ ((article.key_fact ~ '\n') if article.key_fact else '') ~ address)|urlencode }}" target="_blank" rel="noopener">{{ icon('whatsapp-logo') }}<span>Send<span class="roomy"> on WhatsApp</span></span></a>
     </div>
     {% endif %}
 
     <div class="story-tools" role="group" aria-label="Tools for this story">
       {% if comm %}<button class="btn btn-s btn-soft" type="button" data-listen aria-pressed="false" hidden>{{ icon('headphones') }}<span>Listen</span></button>{% endif %}
-      {% if session.user_id %}
+      {% if session.user_id or not comm %}
       <button class="btn btn-s btn-soft save-text" type="button" data-save="{{ key }}" data-community="{{ 'true' if comm else 'false' }}" data-title="{{ article.title }}" data-source="{{ source }}" data-image="{{ photo or '' }}" data-description="{{ (article.description or '')|truncate(300) }}" data-published="{{ published|iso if published else '' }}" aria-pressed="{{ 'true' if is_bookmarked else 'false' }}">{{ icon('bookmark-simple') }}{{ icon('bookmark-simple-fill') }}<span>{{ 'Saved' if is_bookmarked else 'Save' }}</span></button>
-      {% else %}
-      <a class="btn btn-s btn-soft" href="{{ url_for('login', next=request.path) }}">{{ icon('bookmark-simple') }}Save</a>
       {% endif %}
       <button class="btn btn-s btn-soft" type="button" data-share popovertarget="share">{{ icon('share-network') }}Share</button>
       {% if not comm %}<button class="btn btn-s btn-soft" type="button" data-picture data-script="{{ asset('card.js') }}" data-photo-url="{{ asset('landing/hero-nirmahal-ghat-mobile-900.webp') }}">{{ icon('image') }}Share as picture</button>{% endif %}
@@ -157,6 +167,20 @@
     </div>
     {% endif %}
 
+    {% if others %}
+    <section class="others" aria-labelledby="others-title">
+      <h2 class="h4" id="others-title">How others tell it</h2>
+      <ul>{% for a in others %}<li><a class="t" href="{{ url_for('article_detail', article_hash_id=a.id) }}">{{ a.title|curly }}</a><p class="by"><span>{{ badge(a.source.name) }}{{ a.source.name }}</span>{% if a.publishedAt %}<time>{{ a.publishedAt|clock }}</time>{% endif %}</p></li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+    {% for a in next_up %}
+    <a class="next-up" href="{{ url_for('article_detail', article_hash_id=a.id) }}"{% if not loop.first %} hidden{% endif %}>
+      {% if a.urlToImage %}<span class="next-photo" data-photo><img src="{{ a.urlToImage|photo }}" data-full="{{ a.urlToImage }}" alt="" width="400" height="300" loading="lazy" decoding="async"></span>{% endif %}
+      <span class="next-words"><b>Up next</b><span>{{ a.title|curly }}</span></span>{{ icon('arrow-right') }}
+    </a>
+    {% endfor %}
+
+    {% if comments or session.user_id %}
     <section class="talk" id="comments" aria-labelledby="talk-title">
       <div class="talk-head">
         <h2 class="h4" id="talk-title">Comments <span class="quiet num" id="comment-count">{{ total_comment_count }}</span></h2>
@@ -170,7 +194,7 @@
         <textarea class="input" id="say" name="content" rows="3" maxlength="5000" placeholder="What do you make of it?" required></textarea>
         <button class="btn btn-solid" type="submit">Post comment</button>
       </form>
-      {% else %}
+      {% elif accounts_open %}
       <p class="quiet"><a href="{{ url_for('login', next=request.path ~ '#comments') }}">Sign in</a> to join the discussion.</p>
       {% endif %}
       <div id="comment-list">
@@ -178,6 +202,7 @@
       </div>
       {% if not comments and session.user_id %}<p class="quiet" id="no-comments" style="margin-top:16px">No comments yet. Yours can be the first.</p>{% endif %}
     </section>
+    {% endif %}
   </div>
 </article>
 
@@ -194,6 +219,7 @@
     </div>
   </section>
   {% endif %}
+  {% if past_day %}<a class="door rise" href="{{ url_for('day_news', date=past_day) }}"><span class="door-icon">{{ icon('clock-counter-clockwise') }}</span><span><b>{{ past_day|day }}</b><span>Everything else that happened that day</span></span>{{ icon('arrow-right') }}</a>{% endif %}
   {% with slot=ad_slots.get('article') %}{% include "_ad.html" %}{% endwith %}
   <a class="promo rise" href="{{ url_for('brief') }}">
     <img src="{{ asset('landing/darjeeling-1200.webp') }}" alt="" width="1200" height="792" loading="lazy" decoding="async">

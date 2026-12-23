@@ -2,6 +2,7 @@
   <ul>
     <li><a href="{{ url_for('index') }}"{% if is_main_homepage %} aria-current="page"{% endif %}>{{ icon('fire') }}Top stories</a></li>
     <li><a href="{{ url_for('brief') }}">{{ icon('cards-three') }}Today’s brief</a></li>
+    {% if hindi_on %}<li><a href="{{ url_for('hindi_news') }}"{% if request.endpoint == 'hindi_news' %} aria-current="page"{% endif %}>{{ icon('translate') }}<span lang="hi">हिंदी</span></a></li>{% endif %}
     {% for slug, label in news_topics %}
     <li><a href="{{ url_for('topic_news', slug=slug) }}"{% if current_topic == slug %} aria-current="page"{% endif %}>{{ icon(topic_icons[slug]) }}{{ label }}</a></li>
     {% endfor %}

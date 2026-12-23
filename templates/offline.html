@@ -8,6 +8,6 @@
   <h1 class="h2">You’re offline</h1>
   <p>This page has not been opened on this device before, so there is no copy to show. Stories you opened earlier still work.</p>
   <section id="recent" style="width:100%" hidden><div class="head-line"><h2 class="h4">Ready to read now</h2><button class="text-btn" type="button">Clear</button></div><ul class="nexts"></ul></section>
-  <p><a class="btn btn-solid" href="">Try again</a></p>
+  <div class="cta" style="margin:0"><a class="btn btn-solid" href="">Try again</a><a class="btn btn-line" href="{{ url_for('saved_stories') }}">{{ icon('bookmark-simple') }}Saved stories</a></div>
 </div>
 {% endblock %}

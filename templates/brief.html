@@ -48,9 +48,11 @@
       <p class="lede" style="margin-top:12px">That was the news that mattered most on {{ today_label }}. The brief changes as the day does, so come back this evening or tomorrow.</p>
       <div class="cta">
         <a class="btn btn-solid" href="{{ url_for('index') }}">See all top stories</a>
-        <a class="btn btn-glass" href="https://wa.me/?text={{ ('*Today\'s brief, ' ~ today_label ~ '*\n\n' ~ (stories[:5]|map(attribute='title')|map('string')|join('\n\n')) ~ '\n\nAll ' ~ stories|length ~ ' in ' ~ minutes ~ ' minutes: ' ~ url_for('brief', _external=True))|urlencode }}" target="_blank" rel="noopener">{{ icon('whatsapp-logo') }}Send the brief</a>
+        <a class="btn btn-glass" data-track="share" data-method="whatsapp" href="https://wa.me/?text={{ ('*Today\'s brief, ' ~ today_label ~ '*\n\n' ~ (stories[:5]|map(attribute='title')|map('string')|join('\n\n')) ~ '\n\nAll ' ~ stories|length ~ ' in ' ~ minutes ~ ' minutes: ' ~ url_for('brief', _external=True))|urlencode }}" target="_blank" rel="noopener">{{ icon('whatsapp-logo') }}Send the brief</a>
+        <button class="btn btn-glass" type="button" data-open="remind">{{ icon('bell-ringing') }}Remind me every day</button>
         <button class="btn btn-glass" type="button" data-restart>Start again</button>
       </div>
+      {% if hindi_on %}<p class="small" style="margin-top:16px"><a href="{{ url_for('hindi_news') }}" lang="hi">यही ख़बरें हिंदी में पढ़ें</a></p>{% endif %}
       {% else %}
       <h2 class="h2">Today’s brief is being written</h2>
       <p class="lede" style="margin-top:12px">The first summaries of the day are on their way. Until then, the top stories are ready to read.</p>

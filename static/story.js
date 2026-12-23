@@ -5,6 +5,12 @@
   if (!story) { return; }
   var id = story.dataset.id, title = $('h1', story).textContent.trim();
 
+  /* Up next: the biggest story this reader has not opened yet */
+  (function () {
+    var cards = $$('.next-up'), read = B.recent.all().map(function (r) { return r.url; });
+    var fresh = cards.filter(function (c) { return read.indexOf(c.pathname) < 0; })[0];
+    if (fresh) { cards.forEach(function (c) { c.hidden = c !== fresh; }); }
+  })();
   B.recent.add({ url: location.pathname, title: title, source: story.dataset.source });
 
   /* Counted only when a person has it open for a few seconds; robots that fetch pages are not readers. */
@@ -17,6 +23,7 @@
     if (!box) { return; }
     var words = $('p', box), tries = 0;
     function show(a) {
+      var said = document.createElement('div'); said.className = 'said'; said.id = 'in-english'; said.dataset.title = title;
       var p = document.createElement('p'), key = document.createElement('mark'), rest = document.createElement('span'), list = document.createElement('ul'), head = document.createElement('h3');
       p.className = 'answer sweep'; key.textContent = a.key_fact || a.groq_summary; p.appendChild(key);
       if (a.rest) { rest.className = 'rest'; rest.textContent = ' ' + a.rest; p.appendChild(rest); }
@@ -24,8 +31,10 @@
       head.className = 'takes-title'; head.textContent = 'Key takeaways';
       (a.groq_takeaways || []).forEach(function (t) { var li = document.createElement('li'), words = document.createElement('span'); words.textContent = String(t); li.appendChild(B.icon('check-circle-fill')); li.appendChild(words); list.appendChild(li); });
       var blurb = $('#blurb'); if (blurb) { blurb.remove(); }
-      box.replaceWith(p); if (list.children.length) { p.after(head, list); }
+      said.appendChild(p); if (list.children.length) { said.appendChild(head); said.appendChild(list); }
+      box.replaceWith(said);
       var by = $('#by-ai'); if (by) { by.hidden = false; }
+      var hindi = $('[data-hindi]'); if (hindi) { hindi.hidden = false; if (B.store.get('lang') === 'hi') { hindi.click(); } }
     }
     function stop(text) { $$('.writing-bar', box).forEach(function (b) { b.remove(); }); words.textContent = text; }
     function load() {
@@ -50,11 +59,55 @@
     function set(on) { b.setAttribute('aria-pressed', String(on)); $('span', b).textContent = on ? 'Stop' : 'Listen'; $('use', b).setAttribute('href', document.body.dataset.icons + (on ? '#stop' : '#headphones')); }
     b.addEventListener('click', function () {
       if (b.getAttribute('aria-pressed') === 'true') { speechSynthesis.cancel(); set(false); return; }
-      var text = [title].concat($$('.answer, .takes li, .full-text', story).map(function (el) { return el.textContent.trim(); })).join('. ');
-      var u = new SpeechSynthesisUtterance(text); u.lang = 'en-IN'; u.onend = u.onerror = function () { set(false); };
+      var text = [$('h1', story).textContent.trim()].concat($$('.answer, .takes li, .full-text', story).filter(function (el) { return !el.closest('[hidden]'); }).map(function (el) { return el.textContent.trim(); })).join('. ');
+      var u = new SpeechSynthesisUtterance(text); u.lang = story.dataset.lang === 'hi' ? 'hi-IN' : 'en-IN'; B.track('listen', { content_type: 'article' }); u.onend = u.onerror = function () { set(false); };
       speechSynthesis.cancel(); speechSynthesis.speak(u); set(true);
     });
     addEventListener('pagehide', function () { speechSynthesis.cancel(); });
+  })();
+
+  /* --- The same summary in Hindi, made the first time somebody asks --- */
+  (function () {
+    var b = $('[data-hindi]'); if (!b) { return; }
+    var words = $('span', b), h1 = $('h1', story), wa = $('.actions .btn-whatsapp'), plain = wa && wa.href;
+    function make(d) {
+      var box = document.createElement('div'), p = document.createElement('p'), key = document.createElement('mark'), by = document.createElement('p');
+      box.className = 'said'; box.id = 'in-hindi'; box.lang = 'hi'; box.dataset.title = d.title; box.hidden = true;
+      p.className = 'answer sweep'; key.textContent = d.key_fact; p.appendChild(key); if (d.rest) { var rest = document.createElement('span'); rest.className = 'rest'; rest.textContent = ' ' + d.rest; p.appendChild(rest); } box.appendChild(p);
+      if (d.points && d.points.length) {
+        var head = document.createElement('h3'), list = document.createElement('ul'); head.className = 'takes-title'; head.textContent = 'मुख्य बातें'; list.className = 'takes';
+        d.points.forEach(function (t) { var li = document.createElement('li'), s = document.createElement('span'); s.textContent = t; li.appendChild(B.icon('check-circle-fill')); li.appendChild(s); list.appendChild(li); });
+        box.appendChild(head); box.appendChild(list);
+      }
+      by.className = 'byline'; by.textContent = 'AI ने ' + story.dataset.source + ' की रिपोर्ट से सारांश लिखा और उसका हिंदी में अनुवाद किया। इसमें गलती हो सकती है।'; box.appendChild(by);
+      $('#in-english').before(box);
+    }
+    function turn(hindi) {
+      var hi = $('#in-hindi'), en = $('#in-english'), by = $('#by-ai');
+      if ('speechSynthesis' in window && speechSynthesis.speaking) { $('.ai [data-listen]').click(); }
+      hi.hidden = !hindi; en.hidden = hindi; if (by) { by.hidden = hindi; }
+      h1.textContent = (hindi ? hi : en).dataset.title; if (hindi) { h1.lang = 'hi'; story.dataset.lang = 'hi'; } else { h1.removeAttribute('lang'); delete story.dataset.lang; }
+      words.textContent = hindi ? 'English' : 'हिंदी'; words.lang = hindi ? 'en' : 'hi'; b.setAttribute('aria-pressed', String(hindi));
+      if (wa) { wa.href = hindi ? 'https://wa.me/?text=' + encodeURIComponent('*' + hi.dataset.title + '*\n' + $('mark', hi).textContent + '\n' + location.origin + location.pathname + '?hl=hi') : plain; }
+      B.store.set('lang', hindi ? 'hi' : 'en');
+      history.replaceState(history.state, '', location.pathname + (hindi ? '?hl=hi' : '') + location.hash);
+    }
+    function ask(tries) {
+      return fetch('/api/hindi/' + id, { method: 'POST', headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d.status === 'ready') { return d; }
+        if (d.status === 'pending' && tries < 4) { return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return ask(tries + 1); }); }
+        throw new Error(d.status === 'busy' ? 'Hindi is resting for a few minutes. Please try again later.' : 'There is no good Hindi version of this story.');
+      }, function () { throw new Error('No connection. Check your internet and try again.'); });
+    }
+    b.addEventListener('click', function () {
+      if (story.dataset.lang === 'hi') { turn(false); return; }
+      B.track('read_in_hindi', { item_id: id });
+      if ($('#in-hindi')) { turn(true); return; }
+      b.setAttribute('aria-busy', 'true');
+      ask(0).then(function (d) { make(d); turn(true); }).catch(function (e) { B.say(e.message); }).finally(function () { b.removeAttribute('aria-busy'); });
+    });
+    if (story.dataset.lang === 'hi') { if (wa) { wa.href = 'https://wa.me/?text=' + encodeURIComponent('*' + $('#in-hindi').dataset.title + '*\n' + $('#in-hindi mark').textContent + '\n' + location.href); plain = 'https://wa.me/?text=' + encodeURIComponent('*' + $('#in-english').dataset.title + '*\n' + location.origin + location.pathname); } }
+    else if ((B.store.get('lang') === 'hi' || /[?&]hl=hi\b/.test(location.search)) && $('#in-english')) { b.click(); }
   })();
 
   /* --- Share as a picture: drawn on the phone itself, only when asked for --- */
@@ -62,7 +115,7 @@
     var open = $('[data-picture]'), box = $('#picture'); if (!open || !box) { return; }
     var canvas = $('canvas', box), send = $('[data-send]', box), keep = $('[data-keep]', box), file = null;
     open.addEventListener('click', function () {
-      var fact = $('.answer mark');
+      var fact = $$('.answer mark', story).filter(function (m) { return !m.closest('[hidden]'); })[0];
       if (!fact) { B.say('The summary is not ready yet. Try again in a few seconds.'); return; }
       open.setAttribute('aria-busy', 'true');
       var ready = B.picture ? Promise.resolve() : new Promise(function (ok, no) { var s = document.createElement('script'); s.src = open.dataset.script; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
@@ -74,7 +127,7 @@
         }).catch(function () { B.say('The picture could not be made. Check your connection and try again.'); })
         .finally(function () { open.removeAttribute('aria-busy'); });
     });
-    send.addEventListener('click', function () { navigator.share({ files: [file] }).then(function () { box.close(); }).catch(function () { /* closed */ }); });
+    send.addEventListener('click', function () { B.track('share', { method: 'picture', content_type: 'article', item_id: id }); navigator.share({ files: [file] }).then(function () { box.close(); }).catch(function () { /* closed */ }); });
     keep.addEventListener('click', function () {
       var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000); B.say('Picture saved.', 3);
@@ -89,12 +142,11 @@
     set(sizes.indexOf(now) > -1 ? now : 'normal');
     b.addEventListener('click', function () { set(sizes[(sizes.indexOf(story.dataset.size) + 1) % 3]); });
   })();
-  $$('[data-print]').forEach(function (b) { b.addEventListener('click', function () { window.print(); }); });
   (function () {
     var b = $('[data-share]'), copy = $('[data-copy]');
     if (b && navigator.share && matchMedia('(pointer: coarse)').matches) { /* phones: the system share sheet */
       b.removeAttribute('popovertarget');
-      b.addEventListener('click', function () { navigator.share({ title: title, url: location.href }).catch(function () { /* closed */ }); });
+      b.addEventListener('click', function () { B.track('share', { method: 'system', content_type: 'article', item_id: id }); navigator.share({ title: $('h1', story).textContent.trim(), url: location.href }).catch(function () { /* closed */ }); });
     }
     if (copy) {
       copy.addEventListener('click', function () {

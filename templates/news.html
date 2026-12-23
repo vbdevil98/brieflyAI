@@ -28,7 +28,7 @@
         <a class="btn btn-solid" href="{{ url_for('brief') }}">{{ icon('play-fill', True) }}Play</a>
       </div>
       <ul class="rings">
-        {% for a in rings %}<li><a class="ring" href="{{ url_for('brief') }}#s{{ ring_order[a.id] }}" title="{{ a.title }}"><span class="ring-photo"><img src="{{ a.urlToImage|photo }}" data-full="{{ a.urlToImage }}" alt="" width="64" height="64" decoding="async"></span><span class="ring-name">{{ topic_short.get(a.topic) or a.source.name|replace('The ', '') }}</span><span class="sr">: {{ a.title|curly }}</span></a></li>{% endfor %}
+        {% for a in rings %}<li><a class="ring" href="{{ url_for('brief') }}#s{{ ring_order[a.id] }}" title="{{ a.title }}"><span class="ring-photo"><img src="{{ a.urlToImage|photo }}" data-full="{{ a.urlToImage }}" alt="" width="64" height="64" decoding="async"></span><span class="ring-name">{{ a.subject or topic_short.get(a.topic) or a.source.name|replace('The ', '') }}</span><span class="sr">: {{ a.title|curly }}</span></a></li>{% endfor %}
       </ul>
     </div>
     {% endif %}
@@ -56,6 +56,17 @@
   <div class="head-line"><h2 class="h3" id="top-title">Also in the headlines</h2></div>
   {% if top %}<div class="rows">{% for art in top %}{% include "_row.html" %}{% endfor %}</div>
   {% else %}<p class="quiet">The first stories are on their way. This page fills itself within a minute or two.</p>{% endif %}
+  <div class="doors">
+    {% if hindi_on %}<a class="door rise" href="{{ url_for('hindi_news') }}"><span class="door-icon">{{ icon('translate') }}</span><span><b lang="hi">आज की बड़ी ख़बरें, हिंदी में</b><span>The day’s biggest stories in simple Hindi</span></span>{{ icon('arrow-right') }}</a>{% endif %}
+    <a class="door rise" href="{{ url_for('school_assembly') }}"><span class="door-icon">{{ icon('student') }}</span><span><b>School assembly news</b><span>Today’s headlines, ready to read out or print</span></span>{{ icon('arrow-right') }}</a>
+  </div>
+  {% if synthesis %}
+  <div class="big-picture">
+    <h2 class="h4">The big picture</h2>
+    <p>{{ (synthesis|key_fact)[0] }}</p>
+    {% if keywords %}<div class="chips">{% for k in keywords[:4] %}<a class="chip" rel="nofollow" href="{{ url_for('search_results', query=k) }}">{{ k }}</a>{% endfor %}</div>{% endif %}
+  </div>
+  {% endif %}
   {% with slot=ad_slots.get('feed') %}{% include "_ad.html" %}{% endwith %}
 </section>
 
