@@ -2470,7 +2470,7 @@ _LANDING_SOURCE_LABELS = (
     ('economictimes', 'The Economic Times'),
     ('livemint', 'Mint'),
 )
-LANDING_TAGLINE = "You don't need every word of every story. You need what happened, in plain words, and a link to the rest."
+LANDING_TAGLINE = "You don’t need every word of every story. You need what happened, in plain words, and a link to the rest."
 LANDING_OG_IMAGE = 'og-welcome.jpg'
 
 
@@ -2501,7 +2501,7 @@ def _landing_faqs(sources_sentence):
                  if sources_sentence else "From the public news feeds of major Indian newsrooms. ")
     return [
         {"q": "Is BrieflyAI free?",
-         "a": "Yes. Every story and every summary is free to read, and you don't need an account or a card."},
+         "a": "Yes. Every story and every summary is free to read, and you don’t need an account or a card."},
         {"q": "Who writes the summaries?",
          "a": "A large language model writes them from the text of each article. It is told to stay neutral, open with "
               "the most important fact, keep the summary under 60 words and list three or four takeaways."},
@@ -2999,7 +2999,7 @@ def robots_txt():
 
 # --- Traffic meter ----------------------------------------------------------------------------
 BANDWIDTH_LIMIT_GB = float(os.environ.get('BANDWIDTH_LIMIT_GB') or 5)  # Render's free (Hobby) plan; 0 turns this off
-_TEXT_SHRINK = 0.21  # text leaves Render compressed; measured on this site's own pages
+_TEXT_SHRINK = 0.21  # Render compresses text on its way out and counts the smaller size (measured 23 December 2026)
 
 
 class _Traffic:

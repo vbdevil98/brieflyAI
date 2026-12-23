@@ -25,7 +25,7 @@
   {% endfor %}
   <section class="narrow" aria-labelledby="add">
     <h2 class="h4" id="add">Add a note you received</h2>
-    <p class="quiet" style="margin:4px 0 16px">For kind words that reached you by email or message. Use the reader's own words, and only with their permission.</p>
+    <p class="quiet" style="margin:4px 0 16px">For kind words that reached you by email or message. Use the reader’s own words, and only with their permission.</p>
     <form method="post" action="{{ url_for('admin_add_testimonial') }}" data-check>
       <input type="hidden" name="csrf_token" value="{{ token }}">
       <div class="field"><label for="a-text">Their words</label><textarea class="input" id="a-text" name="quote" rows="3" minlength="20" maxlength="{{ limits.quote }}" required></textarea><span class="error">At least 20 characters.</span></div>

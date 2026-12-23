@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Today's News in Short: Top India Headlines | BrieflyAI{% endblock %}
-{% block meta_description %}Today's biggest stories from India and the world in under a minute each. 60-word AI summaries with key takeaways, updated through the day.{% endblock %}
+{% block title %}Today’s News in Short: Top India Headlines | BrieflyAI{% endblock %}
+{% block meta_description %}Today’s biggest stories from India and the world in under a minute each. 60-word AI summaries with key takeaways, updated through the day.{% endblock %}
 {% block canonical_url %}{{ url_for('index', _external=True) }}{% endblock %}
-{% block head_extra %}<link rel="preload" as="image" href="{{ asset('landing/darjeeling-1200.webp') }}" media="(max-width: 759px)"><link rel="preload" as="image" href="{{ asset('landing/darjeeling-2400.webp') }}" media="(min-width: 760px)">{% endblock %}
+{% block head_extra %}<link rel="preload" as="image" href="{{ asset('landing/darjeeling-1200.webp') }}" media="(max-width: 759px)"><link rel="preload" as="image" imagesrcset="{{ asset('landing/darjeeling-1600.webp') }} 1600w, {{ asset('landing/darjeeling-2400.webp') }} 2400w" imagesizes="100vw" media="(min-width: 760px)">{% endblock %}
 {% block body_attrs %} class="over"{% endblock %}
 {% block sections %}{% endblock %}
 {% block main_attrs %}{% endblock %}
 {% block content %}
 <section class="dawn" data-part="{{ part_of_day }}">
-  <picture class="dawn-bg" aria-hidden="true"><source media="(min-width: 760px)" srcset="{{ asset('landing/darjeeling-2400.webp') }}"><img src="{{ asset('landing/darjeeling-1200.webp') }}" alt="" width="1200" height="792" fetchpriority="high"></picture>
+  <picture class="dawn-bg" aria-hidden="true"><source media="(min-width: 760px)" srcset="{{ asset('landing/darjeeling-1600.webp') }} 1600w, {{ asset('landing/darjeeling-2400.webp') }} 2400w" sizes="100vw"><img src="{{ asset('landing/darjeeling-1200.webp') }}" alt="" width="1200" height="792" fetchpriority="high"></picture>
   <div class="wrap dawn-in">
     <div class="dawn-text">
       <p class="dawn-date"><time datetime="{{ today_iso }}">{{ today_label }}</time></p>
-      <h1>{{ greeting }}<span class="sr">. Today's top India news in short</span></h1>
+      <h1>{{ greeting }}<span class="sr">. Today’s top India news in short</span></h1>
       {% if synthesis %}
       {% set big = synthesis|key_fact %}
       <p class="dawn-big">{{ big[0] }}</p>
@@ -24,7 +24,7 @@
     {% if rings and brief_count >= 3 %}
     <div class="dawn-brief glass">
       <div class="dawn-brief-head">
-        <div><h2>Today’s brief</h2><p>{{ brief_count }} stories, about {{ brief_minutes }} minute{{ 's' if brief_minutes != 1 }}</p></div>
+        <div><h2>Today’s brief</h2><p>{{ brief_count }} stor{{ 'y' if brief_count == 1 else 'ies' }}, about {{ brief_minutes }} minute{{ 's' if brief_minutes != 1 }}</p></div>
         <a class="btn btn-solid" href="{{ url_for('brief') }}">{{ icon('play-fill', True) }}Play</a>
       </div>
       <ul class="rings">

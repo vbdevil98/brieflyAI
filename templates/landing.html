@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% block title %}BrieflyAI: AI News Summaries of India's Top Stories{% endblock %}
-{% block meta_description %}BrieflyAI is a free AI news summary site: 60-word summaries and key takeaways of India's top stories from {{ sources_short }} and more.{% endblock %}
+{% block title %}BrieflyAI: AI News Summaries of India’s Top Stories{% endblock %}
+{% block meta_description %}BrieflyAI is a free AI news summary site: 60-word summaries and key takeaways of India’s top stories from {{ sources_short }} and more.{% endblock %}
 {% block canonical_url %}{{ url_for('landing', _external=True) }}{% endblock %}
-{% block og_title %}BrieflyAI: India's news, one minute per story{% endblock %}
-{% block og_description %}Short AI summaries and key takeaways for India's top stories, with the original report one tap away. Free to read.{% endblock %}
+{% block og_title %}BrieflyAI: India’s news, one minute per story{% endblock %}
+{% block og_description %}Short AI summaries and key takeaways for India’s top stories, with the original report one tap away. Free to read.{% endblock %}
 {% block og_image %}{% if og_image_url %}<meta property="og:image" content="{{ og_image_url }}">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="BrieflyAI: India's news, one minute per story">{% endif %}{% endblock %}
 {% block head_extra %}
 {% set home = url_for('landing', _external=True) %}
-<link rel="preload" as="image" href="{{ asset('landing/hero-nirmahal-ghat-mobile-900.webp') }}" media="(max-width: 759px)"><link rel="preload" as="image" href="{{ asset('landing/hero-nirmahal-ghat-2400.webp') }}" media="(min-width: 760px)">
+<link rel="preload" as="image" href="{{ asset('landing/hero-nirmahal-ghat-mobile-900.webp') }}" media="(max-width: 759px)"><link rel="preload" as="image" imagesrcset="{{ asset('landing/hero-nirmahal-ghat-1600.webp') }} 1600w, {{ asset('landing/hero-nirmahal-ghat-2400.webp') }} 2400w" imagesizes="100vw" media="(min-width: 760px)">
 <script type="application/ld+json">{{ faq_schema|tojson }}</script>
 <script type="application/ld+json">{{ {"@context": "https://schema.org", "@graph": [
     {"@type": "Organization", "@id": home ~ "#organization", "name": "BrieflyAI", "url": home,
@@ -26,7 +26,7 @@
     <a class="brand" href="{{ url_for('landing') }}" aria-current="page">{{ logo }}BrieflyAI</a>
     <nav class="only-wide" aria-label="Main">
       <a href="{{ url_for('index') }}">Top stories</a>
-      <a href="{{ url_for('brief') }}">Today's brief</a>
+      <a href="{{ url_for('brief') }}">Today’s brief</a>
       <a href="#why">Why BrieflyAI</a>
       <a href="#questions">Questions</a>
       {% if session.user_id %}<a href="{{ url_for('profile') }}">Your account</a>{% else %}<a href="{{ url_for('login') }}">Sign in</a>{% endif %}
@@ -40,12 +40,12 @@
 {% block main_attrs %}{% endblock %}
 {% block content %}
 <section class="hero" aria-labelledby="hello">
-  <picture class="hero-bg" aria-hidden="true"><source media="(min-width: 760px)" srcset="{{ asset('landing/hero-nirmahal-ghat-2400.webp') }}"><img src="{{ asset('landing/hero-nirmahal-ghat-mobile-900.webp') }}" alt="" width="900" height="1452" fetchpriority="high"></picture>
+  <picture class="hero-bg" aria-hidden="true"><source media="(min-width: 760px)" srcset="{{ asset('landing/hero-nirmahal-ghat-1600.webp') }} 1600w, {{ asset('landing/hero-nirmahal-ghat-2400.webp') }} 2400w" sizes="100vw"><img src="{{ asset('landing/hero-nirmahal-ghat-mobile-900.webp') }}" alt="" width="900" height="1452" fetchpriority="high"></picture>
   <div class="wrap hero-in">
     <div class="hero-text">
       <h1 id="hello">India’s news, <br>one minute <br class="only-small-br">per story</h1>
       <p class="lede">Every big story in under 60 words, with the original report one tap away. Free to read, no account needed.</p>
-      <div class="cta"><a class="btn btn-solid btn-big" href="{{ url_for('brief') }}">{{ icon('play-fill', True) }}Play today's brief</a><a class="btn btn-glass btn-big" href="{{ url_for('index') }}">All top stories</a></div>
+      <div class="cta"><a class="btn btn-solid btn-big" href="{{ url_for('brief') }}">{{ icon('play-fill', True) }}Play today’s brief</a><a class="btn btn-glass btn-big" href="{{ url_for('index') }}">All top stories</a></div>
     </div>
     {% if sample %}
     <article class="ai hero-card rise">
@@ -81,13 +81,13 @@
 {% endif %}
 
 <section class="peak">
-  <picture class="peak-bg" aria-hidden="true"><source media="(min-width: 760px)" srcset="{{ asset('landing/darjeeling-2400.webp') }}"><img src="{{ asset('landing/darjeeling-1200.webp') }}" alt="" width="1200" height="792" loading="lazy" decoding="async"></picture>
+  <picture class="peak-bg" aria-hidden="true"><source media="(min-width: 760px)" srcset="{{ asset('landing/darjeeling-1600.webp') }} 1600w, {{ asset('landing/darjeeling-2400.webp') }} 2400w" sizes="100vw"><img src="{{ asset('landing/darjeeling-1200.webp') }}" alt="" width="1200" height="792" loading="lazy" decoding="async"></picture>
   <div class="wrap"><p class="say">{% for word in tagline.split() %}<span>{{ word }}</span> {% endfor %}</p><p class="credit">Kanchenjunga from Darjeeling, around 1890</p></div>
 </section>
 
 <section class="band" id="why" aria-labelledby="why-title">
   <div class="wrap split">
-    <figure class="frame rise"><img src="{{ asset('landing/chitpore-road-800.webp') }}" srcset="{{ asset('landing/chitpore-road-800.webp') }} 800w, {{ asset('landing/chitpore-road-1400.webp') }} 1400w" sizes="(min-width: 1000px) 520px, 100vw" alt="A crowded street in Calcutta around 1890" width="800" height="658" loading="lazy" decoding="async"><figcaption>Chitpore Road, Calcutta, around 1890. Everything at once.</figcaption></figure>
+    <figure class="frame rise"><img src="{{ asset('landing/chitpore-road-800.webp') }}" srcset="{{ asset('landing/chitpore-road-800.webp') }} 800w, {{ asset('landing/chitpore-road-1000.webp') }} 1000w" sizes="(min-width: 1000px) 500px, 78vw" alt="A crowded street in Calcutta around 1890" width="800" height="658" loading="lazy" decoding="async"><figcaption>Chitpore Road, Calcutta, around 1890. Everything at once.</figcaption></figure>
     <div class="rise">
       <h2 class="h1" id="why-title">The news should not take your whole morning</h2>
       <p class="lede">Most of us skim the same story on three sites, click into a long article and still hunt for the one fact that changed. BrieflyAI puts that fact first.</p>
@@ -124,7 +124,7 @@
 <section class="band last">
   <div class="wrap">
     <h2 class="h1">Catch up on today in about {{ minutes }} minute{{ 's' if minutes != 1 }}</h2>
-    <div class="cta"><a class="btn btn-solid btn-big" href="{{ url_for('brief') }}">{{ icon('play-fill', True) }}Play today's brief</a><a class="btn btn-line btn-big" href="{{ url_for('index') }}">All top stories</a></div>
+    <div class="cta"><a class="btn btn-solid btn-big" href="{{ url_for('brief') }}">{{ icon('play-fill', True) }}Play today’s brief</a><a class="btn btn-line btn-big" href="{{ url_for('index') }}">All top stories</a></div>
   </div>
 </section>
 {% endblock %}

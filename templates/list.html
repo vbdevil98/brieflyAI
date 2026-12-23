@@ -76,7 +76,7 @@
     <p>Nobody has posted yet. If you have seen something worth telling other readers, you can be first.</p>
     {% elif current_filter_date %}
     <p>We have no stories stored for this day. We keep {{ story_days }} days of news, so pick a more recent date.</p>
-    <a class="btn btn-solid" href="{{ url_for('index') }}">See today's top stories</a>
+    <a class="btn btn-solid" href="{{ url_for('index') }}">See today’s top stories</a>
     {% else %}
     <p>New stories are on their way. They usually arrive within a minute or two.</p>
     <a class="btn btn-solid" href="{{ url_for('index') }}">See top stories</a>

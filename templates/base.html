@@ -77,18 +77,18 @@
 {% block content %}{% endblock %}
 </main>
 <footer class="foot">
-  <picture class="foot-bg" aria-hidden="true"><source media="(min-width: 760px)" srcset="{{ asset('landing/bombay-harbour-2400.webp') }}"><img src="{{ asset('landing/bombay-harbour-1200.webp') }}" alt="" width="1200" height="621" loading="lazy" decoding="async"></picture>
+  <picture class="foot-bg" aria-hidden="true"><source media="(min-width: 760px)" srcset="{{ asset('landing/bombay-harbour-1600.webp') }} 1600w, {{ asset('landing/bombay-harbour-2400.webp') }} 2400w" sizes="100vw"><img src="{{ asset('landing/bombay-harbour-mobile-540.webp') }}" alt="" width="540" height="870" loading="lazy" decoding="async"></picture>
   <div class="foot-card glass">
     <div class="foot-grid">
       <div>
         <a class="brand" href="{{ url_for('landing') }}">{{ logo }}BrieflyAI</a>
-        <p>India's news, one minute per story. Summaries are written by AI and can be wrong, so every story links to the newsroom that reported it.</p>
+        <p>India’s news, one minute per story. Summaries are written by AI and can be wrong, so every story links to the newsroom that reported it.</p>
       </div>
       <nav aria-label="Read">
         <h2>Read</h2>
         <ul>
           <li><a href="{{ url_for('index') }}">Top stories</a></li>
-          <li><a href="{{ url_for('brief') }}">Today's brief</a></li>
+          <li><a href="{{ url_for('brief') }}">Today’s brief</a></li>
           {% for cat in categories %}<li><a href="{{ url_for('index', category_name=cat) }}">{{ category_labels.get(cat, cat) }}</a></li>{% endfor %}
           <li><a href="{{ url_for('rss_feed') }}">RSS feed</a></li>
         </ul>
@@ -131,7 +131,7 @@
     <h2>News</h2>
     <ul class="two">
       <li><a href="{{ url_for('index') }}"{% if is_main_homepage %} aria-current="page"{% endif %}><span>{{ icon('fire') }}Top stories</span></a></li>
-      <li><a href="{{ url_for('brief') }}"><span>{{ icon('cards-three') }}Today's brief</span></a></li>
+      <li><a href="{{ url_for('brief') }}"><span>{{ icon('cards-three') }}Today’s brief</span></a></li>
       {% for slug, label in news_topics %}<li><a href="{{ url_for('topic_news', slug=slug) }}"{% if current_topic == slug %} aria-current="page"{% endif %}><span>{{ icon(topic_icons[slug]) }}{{ label }}</span></a></li>{% endfor %}
       {% for cat in categories %}<li><a href="{{ url_for('index', category_name=cat) }}">{{ category_labels.get(cat, cat) }}</a></li>{% endfor %}
     </ul>
@@ -166,7 +166,7 @@
     <dt>Search</dt><dd><kbd>/</kbd></dd>
     <dt>Next and previous story</dt><dd><kbd>j</kbd> <kbd>k</kbd></dd>
     <dt>Top stories</dt><dd><kbd>g</kbd> <kbd>h</kbd></dd>
-    <dt>Today's brief</dt><dd><kbd>g</kbd> <kbd>b</kbd></dd>
+    <dt>Today’s brief</dt><dd><kbd>g</kbd> <kbd>b</kbd></dd>
     <dt>Your account</dt><dd><kbd>g</kbd> <kbd>p</kbd></dd>
     <dt>Save the open story</dt><dd><kbd>b</kbd></dd>
     <dt>Go to comments</dt><dd><kbd>c</kbd></dd>

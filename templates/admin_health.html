@@ -20,7 +20,7 @@
       {% if traffic.expected_gb > traffic.limit_gb * 0.92 %}<p class="state-bad">At this pace the month ends near {{ '%.1f'|format(traffic.expected_gb) }} GB. Render switches the site off at {{ '%g'|format(traffic.limit_gb) }} GB, until the 1st.</p>
       {% else %}<p class="state-ok">At this pace the month ends near {{ '%.1f'|format(traffic.expected_gb) }} GB. That is fine.</p>{% endif %}
     {% else %}<p class="quiet">A forecast appears after a few hours of counting.</p>{% endif %}
-    <p class="quiet" style="margin-top:8px">{{ '{:,}'.format(traffic.pages) }} pages for people and {{ '{:,}'.format(traffic.crawler_pages) }} for search robots since {{ traffic.since|when }}. This is an estimate; Render's own number is under Billing. Near the limit, search robots are asked to wait so that people can still read. After an upgrade, put your new limit in BANDWIDTH_LIMIT_GB (0 means no limit).</p>
+    <p class="quiet" style="margin-top:8px">{{ '{:,}'.format(traffic.pages) }} pages for people and {{ '{:,}'.format(traffic.crawler_pages) }} for search robots since {{ traffic.since|when }}. This is an estimate; Render’s own number is under Billing. Near the limit, search robots are asked to wait so that people can still read. After an upgrade, put your new limit in BANDWIDTH_LIMIT_GB (0 means no limit).</p>
     {% else %}<p class="quiet" style="margin-top:8px">No limit is set. {{ '%.2f'|format(traffic.used_gb) }} GB used so far this month.</p>{% endif %}
   </section>
 
