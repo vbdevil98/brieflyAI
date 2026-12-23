@@ -400,14 +400,22 @@ if using_postgres_flag:
         'pool_size': 5, 'max_overflow': 5, 'pool_timeout': 10, 'creator': _open_database,
         'pool_pre_ping': False, 'pool_use_lifo': True,  # see _ask_if_still_there
     })
-    try:
-        _open_database().close()
-    except Exception as e:
-        # Any other trouble passes by itself. A wrong password does not, and stopping here keeps the
-        # previous version of the site running, on its working password.
-        if re.search(r'password authentication failed|SASL authentication failed|wrong password', str(e), re.I):
-            raise RuntimeError("The database refused its password. Check that SUPABASE_DB_PASSWORD or "
-                               f"PRIMARY_DATABASE_URL was copied in full. {e}") from None
+    for attempt in range(5):
+        try:
+            _open_database().close()
+            break
+        except Exception as e:
+            # Any other trouble passes by itself, and the news runs without the database meanwhile.
+            if not re.search(r'password authentication failed|SASL authentication failed|wrong password', str(e), re.I):
+                break
+            # Supabase needs a moment to learn a new password. If it is still refused after 40 seconds
+            # it is wrong, and stopping here keeps the previous version of the site running.
+            if attempt == 4:
+                raise RuntimeError("The database refused its password. Check that SUPABASE_DB_PASSWORD or "
+                                   f"PRIMARY_DATABASE_URL was copied in full. {e}") from None
+            app.logger.warning("The database does not accept its password yet. Trying again in 10 seconds.")
+            time.sleep(10)
+            DATABASE.update(away_since=None, retry_at=0.0, failures=0)
 
 
 class _Session(FlaskSession):
