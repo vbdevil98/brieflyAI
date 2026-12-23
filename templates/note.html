@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Tell us what you think | BrieflyAI{% endblock %}
+{% block robots_meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1 class="h2">Tell us what you think</h1>
+  <p class="quiet">What does BrieflyAI do for you, or what should it do better? We read every note. With your permission, other readers may see it on the front page.</p>
+</div>
+<div class="narrow">
+  {% if has_pending %}
+  <p><b>Your note is waiting for review.</b> You can send another one after that.</p>
+  {% else %}
+  <form method="post" action="{{ url_for('share_testimonial') }}" data-check>
+    <input type="hidden" name="csrf_token" value="{{ token }}">
+    <div class="field"><label for="n-text">Your note</label><textarea class="input" id="n-text" name="quote" rows="4" minlength="20" maxlength="{{ limits.quote }}" required>{{ form.quote }}</textarea><span class="hint num" data-count="n-text" aria-live="polite"></span><span class="error">Write at least 20 characters.</span></div>
+    <div class="field"><label for="n-name">Name to show</label><input class="input" id="n-name" name="name" value="{{ form.name }}" maxlength="{{ limits.name }}" autocomplete="name" required><span class="error">Add the name to show with your note.</span></div>
+    <div class="field"><label for="n-who">About you <span class="quiet">(optional)</span></label><input class="input" id="n-who" name="attribution" value="{{ form.attribution }}" maxlength="{{ limits.attribution }}" placeholder="For example: student, Pune"></div>
+    <div class="field"><label class="check"><input type="checkbox" name="consent" value="yes" required><span>BrieflyAI may publish this note with the name and details above. I can ask for it to be removed at any time.</span></label><span class="error">Please agree first, so we may use your note.</span></div>
+    <button class="btn btn-solid" type="submit" data-busy="Sending">Send note</button>
+  </form>
+  {% endif %}
+  {% if mine %}
+  <h2 class="h4" style="margin:48px 0 8px">Your notes</h2>
+  <ul class="settings" style="padding:0">
+    {% for t in mine %}<li><p>{{ t.quote }}</p><p class="small quiet">{{ 'On the front page' if t.status == 'approved' else ('Waiting for review' if t.status == 'pending' else 'Not published') }}</p></li>{% endfor %}
+  </ul>
+  <p class="small quiet" style="margin-top:16px">Want one taken down? <a href="{{ url_for('contact') }}">Write to us</a> and we remove it.</p>
+  {% endif %}
+</div>
+{% endblock %}

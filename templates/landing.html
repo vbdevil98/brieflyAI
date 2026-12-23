@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}BrieflyAI: AI News Summaries of India's Top Stories{% endblock %}
+{% block meta_description %}BrieflyAI is a free AI news summary site: 60-word summaries and key takeaways of India's top stories from {{ sources_short }} and more.{% endblock %}
+{% block canonical_url %}{{ url_for('landing', _external=True) }}{% endblock %}
+{% block og_title %}BrieflyAI: India's news, already highlighted{% endblock %}
+{% block og_description %}The one line that matters in every story, marked for you. Under 60 words each, with the original report one tap away. Free to read.{% endblock %}
+{% block og_image %}{% if og_image_url %}<meta property="og:image" content="{{ og_image_url }}">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BrieflyAI: India's news, already highlighted">{% endif %}{% endblock %}
+{% block head_extra %}
+{% set home = url_for('landing', _external=True) %}
+<script type="application/ld+json">{{ faq_schema|tojson }}</script>
+<script type="application/ld+json">{{ {"@context": "https://schema.org", "@graph": [
+    {"@type": "Organization", "@id": home ~ "#organization", "name": "BrieflyAI", "url": home,
+     "logo": url_for('static', filename='favicon-512.png', _external=True), "sameAs": social_profiles|map(attribute=2)|list},
+    {"@type": "WebSite", "@id": home ~ "#website", "name": "BrieflyAI", "url": home,
+     "publisher": {"@id": home ~ "#organization"}, "inLanguage": "en-IN",
+     "potentialAction": {"@type": "SearchAction", "target": url_for('search_results', _external=True) ~ "?query={search_term_string}",
+                         "query-input": "required name=search_term_string"}}]}|tojson }}</script>
+{% endblock %}
+{% block body_attrs %} class="front-door"{% endblock %}
+{% block header %}
+<header class="float">
+  <a class="brand" href="{{ url_for('landing') }}" aria-current="page">{{ logo }}BrieflyAI</a>
+  <nav class="only-wide" aria-label="Main">
+    <a href="{{ url_for('index') }}">Top stories</a>
+    <a href="{{ url_for('brief') }}">Today's brief</a>
+    <a href="#questions">Questions</a>
+    {% if session.user_id %}<a href="{{ url_for('profile') }}">Your account</a>{% else %}<a href="{{ url_for('login') }}">Sign in</a>{% endif %}
+  </nav>
+  <button class="icon-btn only-wide" type="button" data-theme-toggle aria-label="Use the dark theme">{{ icon('moon') }}</button>
+  <button class="icon-btn only-small" type="button" data-open="menu" aria-label="Menu">{{ icon('list') }}</button>
+</header>
+{% endblock %}
+{% block sections %}{% endblock %}
+{% block main_attrs %}{% endblock %}
+{% block content %}
+<section class="hello wrap" aria-labelledby="hello">
+  <div class="hello-text">
+    <h1 id="hello">India's news,<br>already highlighted</h1>
+    <p class="lede">The line that matters most in every story is marked in yellow. Read only that, read the short summary, or open the full report at {{ sources[:2]|join(', ') if sources|length > 2 else 'the newsroom' }}{% if sources|length > 2 %} or {{ sources[2] }}{% endif %}.</p>
+    <div class="cta"><a class="btn btn-solid" href="{{ url_for('brief') }}">Read today's brief</a><a class="plain-link" href="{{ url_for('index') }}">See all top stories</a></div>
+    <p class="small quiet" style="margin-top:16px">Free to read, and you don't need an account.</p>
+  </div>
+  {% if stories %}
+  <ol class="lines" aria-label="Today's biggest stories, one line each">
+    {% for a in stories[:5] %}{% set c = a.publishedAt|clock %}
+    <li>
+      <p class="fact sweep" style="--wait:{{ (0.25 + loop.index0 * 0.35)|round(2) }}s"><a href="{{ url_for('article_detail', article_hash_id=a.id) }}"><mark>{{ a.key_fact }}</mark></a></p>
+      <p class="meta"><time datetime="{{ a.publishedAt|iso }}" title="{{ a.publishedAt|when }}"{{ ' data-ago' if 'ago' in c }}>{{ c }}</time><a class="src" href="{{ a.url }}" target="_blank" rel="noopener">{{ a.source.name }}</a></p>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</section>
+
+{% if sample %}
+<section class="band" aria-labelledby="how">
+  <div class="wrap">
+    <h2 class="h2" id="how">How to read a story here</h2>
+    <div class="specimen">
+      <article class="sheet">
+        <p class="meta"><time datetime="{{ sample.publishedAt|iso }}">{{ sample.publishedAt|day }}</time><a class="src" href="{{ sample.url }}" target="_blank" rel="noopener">{{ sample.source.name }}</a></p>
+        <h3 class="h3"><a href="{{ url_for('article_detail', article_hash_id=sample.id) }}">{{ sample.title }}</a></h3>
+        <p class="answer"><mark>{{ sample.key_fact }}</mark><span class="rest"> {{ sample.rest }}</span></p>
+        <ul class="takes">{% for t in sample.groq_takeaways[:4] %}<li>{{ t }}</li>{% endfor %}</ul>
+        <a class="btn btn-source" style="margin-top:24px" href="{{ sample.url }}" target="_blank" rel="noopener"><span>Read <span class="roomy">the original </span>at {{ sample.source.name }}</span>{{ icon('arrow-up-right', True) }}</a>
+      </article>
+      <dl>
+        <div><dt><mark>Yellow is the main fact</mark></dt><dd>If you read one line, read this one. Our AI puts the most important thing first, in plain words.</dd></div>
+        <div><dt>Then the details that count</dt><dd>The summary stays under 60 words, followed by three or four takeaways. All of it takes about half a minute.</dd></div>
+        <div><dt><span class="src">Blue is the newsroom</span></dt><dd>Anything blue opens the original report. AI can be wrong, so the source is never more than one tap away.</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="band">
+  <div class="wrap"><p class="say">{% for word in tagline[0].split() %}<span>{{ word }}</span> {% endfor %}<span class="key">{{ tagline[1] }}</span></p></div>
+</section>
+
+{% if stories|length >= 3 %}
+<section class="band" aria-labelledby="ten">
+  <div class="wrap split">
+    <div>
+      <h2 class="h2" id="ten">Ten stories, and then you're done</h2>
+      <p class="lede" style="margin-top:16px">A feed never ends. The brief does. It is the day's {{ stories|length }} biggest stories, one screen each, to swipe through or listen to in about {{ minutes }} minute{{ 's' if minutes != 1 }}.</p>
+      <div class="cta"><a class="btn btn-solid" href="{{ url_for('brief') }}">Read today's brief</a></div>
+    </div>
+    <div class="fan" aria-hidden="true">
+      {% for a in stories if a.urlToImage %}{% if loop.index <= 3 %}<figure data-photo><img src="{{ a.urlToImage|photo }}" data-full="{{ a.urlToImage }}" alt="" width="400" height="400" loading="lazy" decoding="async"><figcaption>{{ a.title }}</figcaption></figure>{% endif %}{% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if sources %}
+<section class="band" aria-labelledby="papers">
+  <div class="wrap">
+    <h2 class="h2" id="papers">The reporting is theirs</h2>
+    <p class="lede" style="margin-top:16px;max-width:680px">BrieflyAI has no reporters of its own. Every story comes from one of these newsrooms, and the top of the page goes to whatever most of them are covering.</p>
+    <ul class="papers">{% for name in sources %}<li>{{ name }}</li>{% endfor %}</ul>
+  </div>
+</section>
+{% endif %}
+
+{% if testimonials %}
+<section class="band" aria-labelledby="readers">
+  <div class="wrap">
+    <h2 class="h2" id="readers">What readers say</h2>
+    <div class="quotes">{% for t in testimonials %}<figure><blockquote>{{ t.quote }}</blockquote><figcaption><b>{{ t.name }}</b>{% if t.detail %}, {{ t.detail }}{% endif %}</figcaption></figure>{% endfor %}</div>
+  </div>
+</section>
+{% endif %}
+
+<section class="band" id="questions" aria-labelledby="ask-us">
+  <div class="wrap split-top">
+    <h2 class="h2" id="ask-us">Questions people ask</h2>
+    <div class="faq">{% for f in faqs %}<details{{ ' open' if loop.first }}><summary>{{ f.q }}{{ icon('caret-down') }}</summary><p>{{ f.a }}</p></details>{% endfor %}</div>
+  </div>
+</section>
+
+<section class="band last">
+  <div class="wrap">
+    <h2 class="h2">Catch up on today in about {{ minutes }} minute{{ 's' if minutes != 1 }}</h2>
+    <div class="cta"><a class="btn btn-solid" href="{{ url_for('brief') }}">Read today's brief</a><a class="plain-link" href="{{ url_for('index') }}">See all top stories</a></div>
+  </div>
+</section>
+{% endblock %}

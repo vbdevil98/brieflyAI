@@ -1,0 +1,22 @@
+{# One story in a list. Needs `art`: a news story (dict) or a community post. #}
+{% set comm = art.is_community_article %}
+{% set href = url_for('article_detail', article_hash_id=(art.article_hash_id if comm else art.id)) %}
+{% set img = art.image_url if comm else art.urlToImage %}
+{% set when = art.published_at if comm else art.publishedAt %}
+{% set clock = when|clock if when else '' %}
+{% set source = (art.author.name if art.author else art.source_name) if comm else art.source.name %}
+<article class="row{{ '' if img else ' plain' }}">
+  <div class="row-side">
+    {% if clock %}<time datetime="{{ when|iso }}" title="{{ when|when }}"{{ ' data-ago' if 'ago' in clock or 'now' in clock }}>{{ clock }}</time>{% endif %}
+    {% if comm %}{% if art.author %}<a class="src" href="{{ url_for('public_profile', username=art.author.username) }}">{{ source }}</a>{% else %}<span>{{ source }}</span>{% endif %}
+    {% elif art.url %}<a class="src" href="{{ art.url }}" target="_blank" rel="noopener" title="Open the original at {{ source }}">{{ source }}</a>{% else %}<span>{{ source }}</span>{% endif %}
+    {% if not comm and art.newsrooms and art.newsrooms|length > 1 %}<span title="{{ art.newsrooms|join(', ') }}">{{ art.newsrooms|length }} newsrooms</span>{% endif %}
+    {% if session.user_id %}<button class="save" type="button" data-save="{{ art.article_hash_id if comm else art.id }}" data-community="{{ 'true' if comm else 'false' }}" data-title="{{ art.title }}" data-source="{{ source }}" data-image="{{ img or '' }}" data-description="{{ (art.description or '')|truncate(300) }}" data-published="{{ when|iso if when else '' }}" aria-pressed="{{ 'true' if art.is_bookmarked else 'false' }}" aria-label="Save {{ art.title|truncate(60) }}"><span class="off">{{ icon('bookmark-simple') }}</span><span class="on">{{ icon('bookmark-simple-fill') }}</span></button>{% endif %}
+  </div>
+  <div class="row-main">
+    <h{{ row_level|default(3) }}><a href="{{ href }}">{{ art.title }}</a></h{{ row_level|default(3) }}>
+    {% if art.key_fact %}<p class="gist"><mark>{{ art.key_fact }}</mark>{% if art.rest %}<span class="rest"> {{ art.rest }}</span>{% endif %}</p>
+    {% elif art.blurb %}<p class="gist quiet">{{ art.blurb|truncate(170) }}</p>{% endif %}
+  </div>
+  {% if img %}<div class="row-photo" data-photo><img src="{{ img|photo }}" data-full="{{ img }}" alt="" width="400" height="300" loading="lazy" decoding="async"></div>{% endif %}
+</article>

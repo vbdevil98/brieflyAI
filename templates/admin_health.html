@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Site health | BrieflyAI{% endblock %}
+{% block robots_meta %}<meta name="robots" content="noindex">{% endblock %}
+{% macro meter(percent) %}<div class="meter{{ ' high' if percent >= 80 }}" role="img" aria-label="{{ percent|round|int }} percent used"><span style="width:{{ [percent, 0.5]|max }}%"></span></div>{% endmacro %}
+{% block content %}
+{% set bad = checks|rejectattr(0)|list %}
+{% set quiet_feeds = feeds|selectattr('ok', 'equalto', false)|list %}
+<div class="page-head">
+  <h1 class="h2">Site health</h1>
+  <p class="quiet">What the site uses, what it is allowed to use, and what needs you. Only you can see this page.</p>
+</div>
+<div class="board">
+
+  <section aria-labelledby="h-traffic">
+    <h2 class="h4" id="h-traffic">Traffic this month</h2>
+    {% if traffic.percent is not none %}
+    <p style="margin-top:8px">About <b>{{ '%.2f'|format(traffic.used_gb) }} GB</b> of the {{ '%g'|format(traffic.limit_gb) }} GB that a free Render site may send each month.</p>
+    {{ meter(traffic.percent) }}
+    {% if traffic.expected_gb is not none %}
+      {% if traffic.expected_gb > traffic.limit_gb * 0.92 %}<p class="state-bad">At this pace the month ends near {{ '%.1f'|format(traffic.expected_gb) }} GB. Render switches the site off at {{ '%g'|format(traffic.limit_gb) }} GB, until the 1st.</p>
+      {% else %}<p class="state-ok">At this pace the month ends near {{ '%.1f'|format(traffic.expected_gb) }} GB. That is fine.</p>{% endif %}
+    {% else %}<p class="quiet">A forecast appears after a few hours of counting.</p>{% endif %}
+    <p class="quiet" style="margin-top:8px">{{ '{:,}'.format(traffic.pages) }} pages for people and {{ '{:,}'.format(traffic.crawler_pages) }} for search robots since {{ traffic.since|when }}. This is an estimate; Render's own number is under Billing. Near the limit, search robots are asked to wait so that people can still read. After an upgrade, put your new limit in BANDWIDTH_LIMIT_GB (0 means no limit).</p>
+    {% else %}<p class="quiet" style="margin-top:8px">No limit is set. {{ '%.2f'|format(traffic.used_gb) }} GB used so far this month.</p>{% endif %}
+  </section>
+
+  <section aria-labelledby="h-space">
+    <h2 class="h4" id="h-space">Database space</h2>
+    {% if report.size_bytes %}
+    <p style="margin-top:8px"><b>{{ '%.0f'|format(report.size_bytes / 1048576) }} MB</b>{% if report.limit_mb %} of {{ report.limit_mb }} MB{% endif %} at {{ report.provider }}.</p>
+    {% if report.percent is defined %}{{ meter(report.percent) }}{% endif %}
+    {% endif %}
+    <p class="quiet">Stories are kept {{ report.retention.stories }} days, summaries {{ report.retention.summaries }} days and view counts {{ report.retention.view_counts }} days. Older ones are removed once a day, unless a reader saved or discussed the story.{% if report.cleanup %} Last clean up: {{ report.cleanup.at|when }}.{% endif %}</p>
+    <div class="actions">
+      <form method="post" action="{{ url_for('admin_storage_cleanup') }}"><input type="hidden" name="csrf_token" value="{{ token }}"><button class="btn btn-line" type="submit">Clean up now</button></form>
+      <a class="btn btn-line" href="{{ url_for('admin_storage_backup') }}">{{ icon('download-simple') }}Download a backup</a>
+    </div>
+    <p class="small quiet" style="margin-top:8px">Free databases have no automatic backup. The file holds account data, so keep it private.</p>
+  </section>
+
+  <section aria-labelledby="h-ai">
+    <h2 class="h4" id="h-ai">Summaries and services today</h2>
+    <p style="margin-top:8px"><b>{{ summaries_today if summaries_today is not none else 'Unknown' }}</b> summaries written since midnight UTC (5:30 am in India), when the free limits start again.</p>
+    <div class="scroll" style="margin-top:16px"><table>
+      <thead><tr><th scope="col">Service</th><th scope="col" class="r">Used</th><th scope="col" class="r">Our limit</th><th scope="col">State</th></tr></thead>
+      <tbody>
+        {% for lane, u in report.usage.groq.items() %}<tr><td>Groq, {{ lane.split('#')[0] }}</td><td class="r">{{ u.requests or 0 }}</td><td class="r">{{ groq_per_day }}</td><td>{% if u.dead %}<span class="state-bad">Switched off by Groq</span>{% elif u.cooling %}Resting for a minute{% else %}<span class="state-ok">Ready</span>{% endif %}</td></tr>
+        {% else %}<tr><td colspan="4">Groq is not connected.</td></tr>{% endfor %}
+        <tr><td>Summaries made before anyone asks</td><td class="r">{{ report.usage.summaries_made_ahead.used }}</td><td class="r">{{ report.usage.summaries_made_ahead.budget }}</td><td>Spread over the day</td></tr>
+        <tr><td>ScraperAPI</td><td class="r">{{ report.usage.scraperapi.used }}</td><td class="r">{{ report.usage.scraperapi.budget }}</td><td>Free plan: {{ report.usage.scraperapi.free_plan }}</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="h-set">
+    <h2 class="h4" id="h-set">Settings {% if bad %}<span class="quiet num">{{ bad|length }} to look at</span>{% endif %}</h2>
+    <div class="scroll" style="margin-top:8px"><table><tbody>
+      {% for ok, name, meaning in checks %}<tr><td>{% if ok %}<span class="state-ok">Yes</span>{% else %}<span class="{{ 'quiet' if 'Optional' in meaning else 'state-bad' }}">No</span>{% endif %}</td><td><b>{{ name }}</b><br><span class="quiet">{{ meaning }}</span></td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+
+  <section aria-labelledby="h-feeds">
+    <h2 class="h4" id="h-feeds">News feeds {% if quiet_feeds %}<span class="quiet num">{{ quiet_feeds|length }} not answering</span>{% endif %}</h2>
+    <div class="scroll" style="margin-top:8px"><table>
+      <thead><tr><th scope="col">Newsroom</th><th scope="col">Section</th><th scope="col" class="r">Stories</th><th scope="col">State</th></tr></thead>
+      <tbody>{% for f in feeds %}<tr><td><a href="{{ f.url }}" target="_blank" rel="noopener">{{ f.source }}</a></td><td>{{ f.topic }}</td><td class="r">{{ f['items'] if f['items'] is not none else '' }}</td><td>{% if f.ok %}<span class="state-ok">Working</span>{% elif f.ok is none %}<span class="quiet">Not read yet</span>{% else %}<span class="state-bad">Not answering</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="h-tables">
+    <h2 class="h4" id="h-tables">What fills the database</h2>
+    <div class="scroll" style="margin-top:8px"><table>
+      <thead><tr><th scope="col">Table</th><th scope="col" class="r">Rows</th><th scope="col" class="r">Size</th></tr></thead>
+      <tbody>{% for t in report.tables %}<tr><td>{{ t.name }}</td><td class="r">{{ '{:,}'.format(t.rows) }}</td><td class="r">{% if t.bytes is not none %}{{ '%.1f MB'|format(t.bytes / 1048576) if t.bytes > 1048576 else '%.0f KB'|format(t.bytes / 1024) }}{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+{% endblock %}

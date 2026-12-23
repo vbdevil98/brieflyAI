@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Today's News in Short: Top India Headlines | BrieflyAI{% endblock %}
+{% block meta_description %}Today's biggest stories from India and the world in under a minute each. 60-word AI summaries with key takeaways, updated through the day.{% endblock %}
+{% block canonical_url %}{{ url_for('index', _external=True) }}{% endblock %}
+{% block content %}
+<div class="dateline">
+  <h1><time datetime="{{ today_iso }}">{{ today_label }}</time><span class="sr">: today's top India news in short</span></h1>
+  <p class="legend"><span><mark>Yellow</mark> is our AI summary</span><span><span class="src">Blue</span> opens the original</span></p>
+</div>
+
+{% if brief_count >= 3 %}
+<a class="brief-bar" href="{{ url_for('brief') }}">
+  <span class="brief-thumbs" aria-hidden="true">{% for a in ([lead] if lead else []) + top if a.urlToImage %}{% if loop.index <= 4 %}<img src="{{ a.urlToImage|photo }}" data-full="{{ a.urlToImage }}" alt="" width="72" height="54" loading="lazy" decoding="async">{% endif %}{% endfor %}</span>
+  <span><b>Today's brief</b><span class="small quiet">{{ brief_count }} stories, about {{ brief_minutes }} minute{{ 's' if brief_minutes != 1 }}<span class="then">. Read it or listen to it, then you're done.</span></span></span>
+  <span class="btn btn-solid">Start</span>
+</a>
+{% endif %}
+
+{% if lead %}
+{% set url = url_for('article_detail', article_hash_id=lead.id) %}
+<article class="lead">
+  {% if lead.urlToImage %}<a class="lead-photo" data-photo href="{{ url }}" tabindex="-1" aria-hidden="true"><img src="{{ lead.urlToImage|photo('large') }}" data-full="{{ lead.urlToImage }}" alt="" width="800" height="600" fetchpriority="high"></a>{% endif %}
+  <div>
+    <p class="meta">{% set c = lead.publishedAt|clock %}<time datetime="{{ lead.publishedAt|iso }}" title="{{ lead.publishedAt|when }}"{{ ' data-ago' if 'ago' in c }}>{{ c }}</time><a class="src" href="{{ lead.url }}" target="_blank" rel="noopener">{{ lead.source.name }}</a>{% if lead.newsrooms and lead.newsrooms|length > 1 %}<span title="{{ lead.newsrooms|join(', ') }}">{{ lead.newsrooms|length }} newsrooms are covering this</span>{% endif %}</p>
+    <h2 class="h2"><a href="{{ url }}">{{ lead.title }}</a></h2>
+    {% if lead.key_fact %}
+    <p class="sum"><mark>{{ lead.key_fact }}</mark>{% if lead.rest %} {{ lead.rest }}{% endif %}</p>
+    {% if lead.groq_takeaways %}<ul class="takes">{% for t in lead.groq_takeaways[:3] %}<li>{{ t }}</li>{% endfor %}</ul>{% endif %}
+    {% elif lead.blurb %}<p class="sum quiet">{{ lead.blurb|truncate(260) }}</p>{% endif %}
+  </div>
+</article>
+{% endif %}
+
+<div class="front">
+  <section aria-labelledby="top-title">
+    <h2 class="h4" id="top-title">Also in the headlines</h2>
+    {% if top %}<div class="rows">{% for art in top %}{% include "_row.html" %}{% endfor %}</div>
+    {% else %}<p class="quiet">The first stories are on their way. This page fills itself within a minute or two.</p>{% endif %}
+    {% with slot=ad_slots.get('feed') %}{% include "_ad.html" %}{% endwith %}
+  </section>
+
+  <aside class="rail">
+    {% if synthesis %}
+    {% set big = synthesis|key_fact %}
+    <section aria-labelledby="big-title">
+      <h2 class="h4" id="big-title">The big picture</h2>
+      <p><mark>{{ big[0] }}</mark>{% if big[1] %} {{ big[1] }}{% endif %}</p>
+      {% if keywords %}<div class="chips">{% for k in keywords %}<a class="chip" rel="nofollow" href="{{ url_for('search_results', query=k) }}">{{ k }}</a>{% endfor %}</div>{% endif %}
+    </section>
+    {% endif %}
+    {% if most_read %}
+    <section aria-labelledby="read-title">
+      <div class="head-line"><h2 class="h4" id="read-title">Most read</h2><a class="more" href="{{ url_for('index', category_name='Popular Stories') }}">See all</a></div>
+      <ol class="ranked">{% for a in most_read %}<li><a href="{{ url_for('article_detail', article_hash_id=a.id) }}">{{ a.title }}</a><span>{{ a.source.name }}</span></li>{% endfor %}</ol>
+    </section>
+    {% endif %}
+    <section id="recent" aria-labelledby="recent-title" hidden>
+      <div class="head-line"><h2 class="h4" id="recent-title">You opened</h2><button class="text-btn" type="button">Clear</button></div>
+      <ul class="nexts"></ul>
+    </section>
+  </aside>
+
+</div>
+
+{% if latest %}
+<section class="section" aria-labelledby="latest-title">
+  <div class="head-line"><h2 class="h4" id="latest-title">Latest</h2><a class="more" href="{{ url_for('index', category_name='All Articles') }}">See all</a></div>
+  <ol class="stream">
+    {% for art in latest %}{% set c = art.publishedAt|clock %}
+    <li><time datetime="{{ art.publishedAt|iso }}" title="{{ art.publishedAt|when }}"{{ ' data-ago' if 'ago' in c }}>{{ c }}</time><p><a class="t" href="{{ url_for('article_detail', article_hash_id=art.id) }}">{{ art.title }}</a> <a class="src" href="{{ art.url }}" target="_blank" rel="noopener" title="Open the original at {{ art.source.name }}">{{ art.source.name }}</a></p></li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+
+{% if yesterday %}
+<section class="section" aria-labelledby="yest-title">
+  <div class="head-line"><h2 class="h4" id="yest-title">If you missed yesterday</h2><a class="more" href="{{ url_for('index', category_name="Yesterday's Headlines") }}">See all</a></div>
+  <div class="four">
+    {% for art in yesterday %}
+    <article>
+      {% if art.urlToImage %}<div class="four-photo" data-photo><img src="{{ art.urlToImage|photo }}" data-full="{{ art.urlToImage }}" alt="" width="400" height="225" loading="lazy" decoding="async"></div>{% endif %}
+      <h3><a href="{{ url_for('article_detail', article_hash_id=art.id) }}">{{ art.title }}</a></h3>
+      {% if art.key_fact %}<p><mark>{{ art.key_fact }}</mark></p>{% elif art.blurb %}<p class="quiet">{{ art.blurb|truncate(140) }}</p>{% endif %}
+      <a class="src small" href="{{ art.url }}" target="_blank" rel="noopener">{{ art.source.name }}</a>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+<button class="btn btn-solid fresh" id="fresh" type="button" data-since="{{ newest_stamp or '' }}" hidden>{{ icon('arrow-up', True) }}<span>New stories</span></button>
+{% endblock %}

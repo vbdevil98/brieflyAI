@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}About BrieflyAI: How Our AI News Summaries Work{% endblock %}
+{% block meta_description %}BrieflyAI condenses India's top news into neutral 60-word summaries. How we pick sources, how the AI writes summaries and how to report a mistake.{% endblock %}
+{% block content %}
+<div class="doc one">
+  <article class="doc-text">
+    <h1 class="h1">About BrieflyAI</h1>
+    <p class="lede" style="margin-top:16px">BrieflyAI reads India's news and marks the line that matters in every story. It is made in India, free to read, and it always shows you where a story came from.</p>
+
+    <h2>Where the stories come from</h2>
+    <p>From the public news feeds of {{ sources[:-1]|join(', ') }}{% if sources|length > 1 %} and {% endif %}{{ sources[-1] }}. We have no reporters of our own. The reporting is theirs, and anything blue on this site opens the original.</p>
+
+    <h2>How the top stories are chosen</h2>
+    <p>By counting. When six newsrooms carry the same story, it matters more than one that only happens to be new. No editor picks sides, and nobody can pay to be placed higher.</p>
+
+    <h2>How a summary is written</h2>
+    <p>An AI language model reads the newsroom's article and writes a neutral summary of under 60 words, then three or four takeaways. It is told to put the most important fact first. That first line is the one we mark in yellow.</p>
+    <p>When a newsroom does not let us read the full story, we show its own introduction and a link. We do not guess.</p>
+
+    <h2>What can go wrong</h2>
+    <p>AI can misread a story or leave out something important. Treat a summary as a quick look, and open the original before you rely on it.</p>
+    <p>If you find a mistake, use &ldquo;Tell us about a mistake&rdquo; under the summary, or write to <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> with the link. We correct it or take it down.</p>
+
+    <h2>The Community Hub</h2>
+    <p>Readers with an account can post stories of their own. Those are marked as written by a reader, and anyone signed in can report one that breaks the <a href="{{ url_for('terms') }}#rules">rules</a>.</p>
+
+    <h2>How it stays free</h2>
+    <p>{% if adsense_client %}BrieflyAI may show ads from Google to pay its costs, and they are always labelled. {% endif %}Your name, email address and reading are not for sale. The <a href="{{ url_for('privacy') }}">privacy policy</a> says exactly what is kept and why.</p>
+  </article>
+</div>
+{% endblock %}

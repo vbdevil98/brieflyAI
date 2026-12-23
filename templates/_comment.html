@@ -1,0 +1,44 @@
+{# One comment with its replies. Needs `comment`; `comment_data` holds the reactions. #}
+{% set depth = depth|default(0) %}
+{% set info = comment_data.get(comment.id) if comment_data is defined and comment_data else none %}
+{% set reactions = info.reactions if info else {} %}
+{% set mine = info.user_reaction if info else none %}
+{% set who = comment.author.name if comment.author else 'A reader' %}
+<div class="comment" id="comment-{{ comment.id }}" data-depth="{{ depth }}">
+  <div class="comment-box">
+    <span class="avatar" aria-hidden="true">{{ who[0]|upper }}</span>
+    <div>
+      <p class="comment-head">{% if comment.author %}<a href="{{ url_for('public_profile', username=comment.author.username) }}">{{ who }}</a>{% else %}<b>{{ who }}</b>{% endif %}<time datetime="{{ comment.timestamp|iso }}" title="{{ comment.timestamp|when }}">{{ comment.timestamp|clock }}</time></p>
+      <p class="comment-text" id="text-{{ comment.id }}">{{ comment.content }}</p>
+      {% if session.user_id == comment.user_id %}
+      <form class="inline-form" id="edit-{{ comment.id }}">
+        <label class="sr" for="edit-text-{{ comment.id }}">Edit your comment</label>
+        <textarea class="input" id="edit-text-{{ comment.id }}" name="content" rows="3" maxlength="5000" required>{{ comment.content }}</textarea>
+        <div><button class="btn btn-s btn-quiet" type="button" data-cancel>Cancel</button><button class="btn btn-s btn-solid" type="submit">Save changes</button></div>
+      </form>
+      {% endif %}
+      <div class="tally" id="tally-{{ comment.id }}">{% for emoji, count in reactions.items() %}{% if count %}<span{{ ' class="mine"'|safe if mine == emoji }}>{{ emoji }} {{ count }}</span>{% endif %}{% endfor %}</div>
+      {% if session.user_id %}
+      <div class="comment-acts">
+        <div class="reacts" id="reacts-{{ comment.id }}" role="menu" aria-label="Choose a reaction">
+          {% for emoji, name in [('\U0001F44D', 'Like'), ('\u2764\uFE0F', 'Love'), ('\U0001F602', 'Funny'), ('\U0001F62E', 'Surprised'), ('\U0001F622', 'Sad'), ('\U0001F620', 'Angry')] %}
+          <button type="button" role="menuitemradio" data-emoji="{{ emoji }}" data-comment="{{ comment.id }}" aria-checked="{{ 'true' if mine == emoji else 'false' }}" aria-label="{{ name }}">{{ emoji }}</button>
+          {% endfor %}
+        </div>
+        <button type="button" data-react="{{ comment.id }}" aria-haspopup="menu" aria-expanded="false" aria-controls="reacts-{{ comment.id }}">React</button>
+        <button type="button" data-reply="{{ comment.id }}">Reply</button>
+        {% if session.user_id == comment.user_id %}
+        <button type="button" data-edit="{{ comment.id }}">Edit</button>
+        <button type="button" data-erase="{{ comment.id }}">Delete</button>
+        {% endif %}
+      </div>
+      <form class="inline-form" id="reply-{{ comment.id }}" data-parent="{{ comment.id }}">
+        <label class="sr" for="reply-text-{{ comment.id }}">Reply to {{ who }}</label>
+        <textarea class="input" id="reply-text-{{ comment.id }}" name="content" rows="2" maxlength="5000" placeholder="Reply to {{ who }}" required></textarea>
+        <div><button class="btn btn-s btn-quiet" type="button" data-cancel>Cancel</button><button class="btn btn-s btn-solid" type="submit">Post reply</button></div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  <div class="replies" id="replies-{{ comment.id }}">{% for comment in comment.replies %}{% set depth = depth + 1 %}{% include "_comment.html" %}{% endfor %}</div>
+</div>

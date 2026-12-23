@@ -1,0 +1,160 @@
+/* One story: its summary, the tools around it and the discussion. */
+(function () {
+  'use strict';
+  var B = window.BrieflyAI, $ = B.$, $$ = B.$$, story = $('.story');
+  if (!story) { return; }
+  var id = story.dataset.id, title = $('h1', story).textContent.trim();
+
+  B.recent.add({ url: location.pathname, title: title, source: story.dataset.source });
+
+  /* Counted only when a person has it open for a few seconds; robots that fetch pages are not readers. */
+  var timer, count = function () { clearTimeout(timer); if (!document.hidden) { timer = setTimeout(function () { if (navigator.sendBeacon) { navigator.sendBeacon('/api/seen/' + id); } document.removeEventListener('visibilitychange', count); }, 4000); } };
+  document.addEventListener('visibilitychange', count); count();
+
+  /* --- The AI summary, when it is still being written --- */
+  (function () {
+    var box = $('#writing');
+    if (!box) { return; }
+    var words = $('p', box), tries = 0;
+    function show(a) {
+      var p = document.createElement('p'), key = document.createElement('mark'), rest = document.createElement('span'), list = document.createElement('ul');
+      p.className = 'answer sweep'; key.textContent = a.key_fact || a.groq_summary; p.appendChild(key);
+      if (a.rest) { rest.className = 'rest'; rest.textContent = ' ' + a.rest; p.appendChild(rest); }
+      list.className = 'takes';
+      (a.groq_takeaways || []).forEach(function (t) { var li = document.createElement('li'); li.textContent = String(t); list.appendChild(li); });
+      var blurb = $('#blurb'); if (blurb) { blurb.remove(); }
+      box.replaceWith(p); if (list.children.length) { p.after(list); }
+      var by = $('#by-ai'); if (by) { by.hidden = false; }
+    }
+    function stop(text) { $$('.writing-bar', box).forEach(function (b) { b.remove(); }); words.textContent = text; }
+    function load() {
+      tries++;
+      fetch('/get_article_content/' + id, { headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d.status === 'ready' && d.groq_analysis) { show(d.groq_analysis); }
+        else if (d.status === 'pending' && tries < 16) {
+          if (tries === 4) { words.textContent = 'Many people are reading right now. Your summary is in the queue.'; }
+          setTimeout(load, (tries < 4 ? Math.min(30, d.retry_after || 5) : 15) * 1000);
+        } else if (d.status === 'pending') { stop('The summary is taking longer than usual. Try again in a few minutes, or read the original now.'); }
+        else { stop('There is no summary for this one. The original has the full story, one tap away.'); }
+      }).catch(function () { stop('The summary could not be loaded. Check your connection and refresh the page.'); });
+    }
+    load();
+  })();
+
+  /* --- Listen --- */
+  (function () {
+    var b = $('[data-listen]');
+    if (!b || !('speechSynthesis' in window)) { return; }
+    b.hidden = false;
+    function set(on) { b.setAttribute('aria-pressed', String(on)); $('span', b).textContent = on ? 'Stop' : 'Listen'; $('use', b).setAttribute('href', document.body.dataset.icons + (on ? '#stop' : '#headphones')); }
+    b.addEventListener('click', function () {
+      if (b.getAttribute('aria-pressed') === 'true') { speechSynthesis.cancel(); set(false); return; }
+      var text = [title].concat($$('.answer, .takes li, .full-text', story).map(function (el) { return el.textContent.trim(); })).join('. ');
+      var u = new SpeechSynthesisUtterance(text); u.lang = 'en-IN'; u.onend = u.onerror = function () { set(false); };
+      speechSynthesis.cancel(); speechSynthesis.speak(u); set(true);
+    });
+    addEventListener('pagehide', function () { speechSynthesis.cancel(); });
+  })();
+
+  /* --- Text size, share, print, reading progress --- */
+  (function () {
+    var b = $('[data-size-toggle]'), sizes = ['normal', 'large', 'larger'], now = B.store.get('textSize');
+    if (now === 'xlarge') { now = 'larger'; }
+    function set(s) { story.dataset.size = s; b.setAttribute('aria-label', 'Text size: ' + s + '. Change'); B.store.set('textSize', s); }
+    set(sizes.indexOf(now) > -1 ? now : 'normal');
+    b.addEventListener('click', function () { set(sizes[(sizes.indexOf(story.dataset.size) + 1) % 3]); });
+  })();
+  $$('[data-print]').forEach(function (b) { b.addEventListener('click', function () { window.print(); }); });
+  (function () {
+    var b = $('[data-share]'), copy = $('[data-copy]');
+    if (b && navigator.share && matchMedia('(pointer: coarse)').matches) { /* phones: the system share sheet */
+      b.removeAttribute('popovertarget');
+      b.addEventListener('click', function () { navigator.share({ title: title, url: location.href }).catch(function () { /* closed */ }); });
+    }
+    if (copy) {
+      copy.addEventListener('click', function () {
+        navigator.clipboard.writeText(location.href).then(function () { B.say('Link copied.', 3); }, function () { B.say('Copy the address from the top of your browser instead.'); });
+        $('#share').hidePopover();
+      });
+    }
+  })();
+  (function () {
+    var bar = $('.progress span'), text = $('.full-text');
+    if (!bar || !text) { return; }
+    var due = false;
+    function draw() { due = false; var r = text.getBoundingClientRect(); bar.style.scale = Math.min(1, Math.max(0, (innerHeight - r.top) / r.height)) + ' 1'; }
+    addEventListener('scroll', function () { if (!due) { due = true; requestAnimationFrame(draw); } }, { passive: true }); draw();
+  })();
+
+  /* --- Community posts: report, or delete as admin --- */
+  $$('[data-report]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      B.ask('Report this post?', 'We will review it against the community rules.', 'Report').then(function (yes) {
+        if (yes) { B.post('/report_article/' + id).then(function (d) { B.say(d.message); b.disabled = true; }).catch(function (e) { B.say(e.message); }); }
+      });
+    });
+  });
+  $$('[data-remove]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      B.ask('Delete this post?', 'It disappears for everyone, with its comments. This cannot be undone.', 'Delete post').then(function (yes) {
+        if (yes) { B.post('/delete_community_article/' + id).then(function (d) { location.href = d.redirect_url; }).catch(function (e) { B.say(e.message); }); }
+      });
+    });
+  });
+
+  /* --- Discussion --- */
+  var talk = $('#comments'), list = $('#comment-list');
+  if (!talk) { return; }
+  function total(by) { var n = $('#comment-count'); n.textContent = Math.max(0, parseInt(n.textContent, 10) + by); }
+  function hideReacts() { $$('.reacts.show').forEach(function (r) { r.classList.remove('show'); }); $$('[data-react][aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); }
+  function tally(cid, reactions, mine) {
+    var box = $('#tally-' + cid); box.textContent = '';
+    Object.keys(reactions || {}).forEach(function (emoji) {
+      if (reactions[emoji] > 0) { var s = document.createElement('span'); s.textContent = emoji + ' ' + reactions[emoji]; if (emoji === mine) { s.className = 'mine'; } box.appendChild(s); }
+    });
+    $$('#reacts-' + cid + ' button').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.emoji === mine)); });
+  }
+  var sort = $('#comment-sort');
+  if (sort) {
+    sort.addEventListener('change', function () {
+      function n(el) { return parseInt(el.id.replace('comment-', ''), 10); }
+      function votes(el) { return $$(':scope > .comment-box .tally span', el).reduce(function (sum, s) { return sum + (parseInt(s.textContent.replace(/\D+/g, ''), 10) || 0); }, 0); }
+      $$(':scope > .comment', list).sort(function (a, b) {
+        return sort.value === 'new' ? n(b) - n(a) : sort.value === 'top' ? votes(b) - votes(a) || n(a) - n(b) : n(a) - n(b);
+      }).forEach(function (el) { list.appendChild(el); });
+    });
+  }
+  talk.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!e.target.closest('.reacts')) { var keep = b && b.dataset.react && $('#reacts-' + b.dataset.react).classList.contains('show'); hideReacts(); if (keep) { return; } }
+    if (!b) { return; }
+    var d = b.dataset, box = b.closest('.comment');
+    if (d.react) { $('#reacts-' + d.react).classList.add('show'); b.setAttribute('aria-expanded', 'true'); }
+    else if (d.emoji) {
+      hideReacts();
+      B.post('/vote_comment/' + d.comment, { emoji: d.emoji }).then(function (r) { tally(d.comment, r.reactions, r.user_reaction); }).catch(function (err) { B.say(err.message); });
+    } else if (d.reply) { var form = $('#reply-' + d.reply); form.classList.toggle('show'); if (form.classList.contains('show')) { $('textarea', form).focus(); } }
+    else if (d.edit) { $('#edit-' + d.edit).classList.add('show'); $('#text-' + d.edit).hidden = true; $('#edit-' + d.edit + ' textarea').focus(); }
+    else if (d.cancel !== undefined) { var f = b.closest('.inline-form'), t = $('#text-' + f.id.replace('edit-', '')); f.classList.remove('show'); if (t) { t.hidden = false; } }
+    else if (d.erase) {
+      B.ask('Delete this comment?', 'Replies to it are deleted too. This cannot be undone.', 'Delete').then(function (yes) {
+        if (!yes) { return; }
+        B.post('/delete_comment/' + d.erase).then(function () { total(-1 - $$('.comment', box).length); box.remove(); }).catch(function (err) { B.say(err.message); });
+      });
+    }
+  });
+  talk.addEventListener('keydown', function (e) { if (e.key === 'Escape') { hideReacts(); } });
+  talk.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var form = e.target, area = $('textarea', form), text = area.value.trim(), b = $('[type="submit"]', form), editing = form.id.indexOf('edit-') === 0 && form.id.slice(5);
+    if (!text) { area.focus(); return; }
+    b.setAttribute('aria-busy', 'true');
+    (editing ? B.post('/edit_comment/' + editing, { content: text }) : B.post('/add_comment/' + id, { content: text, parent_id: form.dataset.parent || null })).then(function (d) {
+      if (editing) { var p = $('#text-' + editing); p.textContent = d.new_content; p.hidden = false; form.classList.remove('show'); return; }
+      var none = $('#no-comments'); if (none) { none.remove(); }
+      (d.parent_id ? $('#replies-' + d.parent_id) : list).insertAdjacentHTML('beforeend', d.html); /* rendered and escaped by our own server */
+      if (d.parent_id) { form.classList.remove('show'); }
+      total(1); form.reset();
+    }).catch(function (err) { B.say(err.message); }).finally(function () { b.removeAttribute('aria-busy'); });
+  });
+})();

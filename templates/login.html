@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Sign in | BrieflyAI{% endblock %}
+{% block robots_meta %}<meta name="robots" content="noindex, follow">{% endblock %}
+{% block meta_description %}Sign in to BrieflyAI to save stories, comment and post to the Community Hub.{% endblock %}
+{% block content %}
+<div class="gate">
+  <div>
+    <h1 class="h2">Sign in</h1>
+    {% with google_context='signin', google_text='signin_with' %}{% include "_google.html" %}{% endwith %}
+    <form method="post" action="{{ url_for('login', next=request.args.get('next')) }}" data-check>
+      {% if token %}<input type="hidden" name="csrf_token" value="{{ token }}">{% endif %}
+      <div class="field"><label for="username">Username</label><input class="input" id="username" name="username" value="{{ request.form.get('username', '') }}" autocomplete="username" autocapitalize="none" spellcheck="false" required><span class="error">Type your username.</span></div>
+      <div class="field"><label for="password">Password</label><div class="pass"><input class="input" id="password" name="password" type="password" autocomplete="current-password" required><button type="button" aria-pressed="false">Show</button></div><span class="error">Type your password.</span></div>
+      <button class="btn btn-solid" type="submit" data-busy="Signing in">Sign in</button>
+    </form>
+    <p style="margin-top:24px">New here? <a href="{{ url_for('register', next=request.args.get('next')) }}"><b>Create a free account</b></a></p>
+  </div>
+  {% include "_perks.html" %}
+</div>
+{% endblock %}

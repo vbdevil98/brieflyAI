@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Create an account | BrieflyAI{% endblock %}
+{% block robots_meta %}<meta name="robots" content="noindex, follow">{% endblock %}
+{% block meta_description %}Create a free BrieflyAI account to save stories, comment and post to the Community Hub.{% endblock %}
+{% block content %}
+<div class="gate">
+  <div>
+    <h1 class="h2">Create your account</h1>
+    {% with google_context='signup', google_text='signup_with' %}{% include "_google.html" %}{% endwith %}
+    <form method="post" action="{{ url_for('register', next=request.args.get('next')) }}" data-check>
+      {% if token %}<input type="hidden" name="csrf_token" value="{{ token }}">{% endif %}
+      <div class="field"><label for="name">Your name</label><input class="input" id="name" name="name" autocomplete="name" maxlength="120" required><span class="hint">Shown beside your comments and posts.</span><span class="error">Add the name you want other readers to see.</span></div>
+      <div class="field"><label for="username">Username</label><input class="input" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="80" pattern="[A-Za-z0-9_.\-]{3,80}" required><span class="error">Use at least 3 letters or numbers, without spaces.</span></div>
+      <div class="field"><label for="password">Password</label><div class="pass"><input class="input" id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" required><button type="button" aria-pressed="false">Show</button></div><span class="error">Use at least 8 characters.</span></div>
+      <button class="btn btn-solid" type="submit" data-busy="Creating your account">Create account</button>
+    </form>
+    <p class="small quiet" style="margin-top:16px">By creating an account you agree to the <a href="{{ url_for('terms') }}">terms</a> and the <a href="{{ url_for('privacy') }}">privacy policy</a>.</p>
+    <p style="margin-top:16px">Have an account already? <a href="{{ url_for('login', next=request.args.get('next')) }}"><b>Sign in</b></a></p>
+  </div>
+  {% include "_perks.html" %}
+</div>
+{% endblock %}

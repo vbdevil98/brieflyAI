@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Contact BrieflyAI: Feedback, Corrections, Partnerships{% endblock %}
+{% block meta_description %}Get in touch with BrieflyAI about feedback, a correction to a summary, partnerships or media enquiries. We read every message.{% endblock %}
+{% block content %}
+<div class="doc one">
+  <article class="doc-text">
+    <h1 class="h1">Contact us</h1>
+    <p class="lede" style="margin-top:16px">Everything goes to one inbox, and a person reads it: <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
+    <div class="settings" style="margin-top:40px;padding-bottom:0">
+      {% for title, text, subject, button in [
+        ('A summary is wrong', 'Send us the link and what is wrong with it. This comes first.', 'Mistake in a summary', 'Report a mistake'),
+        ('Something does not work', 'Tell us what you tapped, what happened, and which phone or browser you use.', 'Something does not work', 'Report a problem'),
+        ('You own a story or photo shown here', 'Send the page link and tell us what you would like changed or removed.', 'About content shown on BrieflyAI', 'Write to us'),
+        ('Working together or press', 'Partnerships, interviews and questions about how BrieflyAI works.', 'Partnership or press', 'Write to us')] %}
+      <div><div><h2>{{ title }}</h2><p class="quiet">{{ text }}</p></div><a class="btn btn-line" href="mailto:{{ contact_email }}?subject={{ subject|urlencode }}">{{ button }}</a></div>
+      {% endfor %}
+      {% for label, icon_name, url in social_profiles %}
+      <div><div><h2>{{ label }}</h2><p class="quiet">News about BrieflyAI itself.</p></div><a class="btn btn-line" href="{{ url }}" target="_blank" rel="noopener me">{{ icon(icon_name) }}Follow</a></div>
+      {% endfor %}
+    </div>
+  </article>
+</div>
+{% endblock %}

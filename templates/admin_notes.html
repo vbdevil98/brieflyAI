@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Reader notes | BrieflyAI{% endblock %}
+{% block robots_meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="page-head"><h1 class="h2">Reader notes</h1><p class="quiet">Approved notes appear on the <a href="{{ url_for('landing') }}#readers">front page</a>, newest first.</p></div>
+<div class="board">
+  {% for group, label, empty in [('pending', 'Waiting for you', 'Nothing to review.'), ('approved', 'On the front page', 'None yet.'), ('rejected', 'Not published', 'None.')] %}
+  <section aria-labelledby="g-{{ group }}">
+    <h2 class="h4" id="g-{{ group }}">{{ label }} <span class="quiet num">{{ groups[group]|length }}</span></h2>
+    {% if groups[group] %}
+    <div class="settings" style="padding:16px 0 0">
+      {% for t in groups[group] %}
+      <div>
+        <div><p>{{ t.quote }}</p><p class="small quiet" style="margin-top:4px">{{ t.name }}{% if t.attribution %}, {{ t.attribution }}{% endif %}. {{ 'Sent by ' ~ t.user.username if t.user else 'Added by you' }} on {{ t.created_at|day }}.</p></div>
+        <div class="row-acts">
+          {% for action, words, style, show in [('approve', 'Approve', 'btn-solid', t.status != 'approved'), ('reject', 'Take down' if t.status == 'approved' else 'Decline', 'btn-line', t.status != 'rejected'), ('delete', 'Delete', 'btn-quiet', True)] if show %}
+          <form method="post" action="{{ url_for('admin_review_testimonial', testimonial_id=t.id, action=action) }}"><input type="hidden" name="csrf_token" value="{{ token }}"><button class="btn btn-s {{ style }}" type="submit">{{ words }}</button></form>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<p class="quiet" style="margin-top:8px">{{ empty }}</p>{% endif %}
+  </section>
+  {% endfor %}
+  <section class="narrow" aria-labelledby="add">
+    <h2 class="h4" id="add">Add a note you received</h2>
+    <p class="quiet" style="margin:4px 0 16px">For kind words that reached you by email or message. Use the reader's own words, and only with their permission.</p>
+    <form method="post" action="{{ url_for('admin_add_testimonial') }}" data-check>
+      <input type="hidden" name="csrf_token" value="{{ token }}">
+      <div class="field"><label for="a-text">Their words</label><textarea class="input" id="a-text" name="quote" rows="3" minlength="20" maxlength="{{ limits.quote }}" required></textarea><span class="error">At least 20 characters.</span></div>
+      <div class="field"><label for="a-name">Their name</label><input class="input" id="a-name" name="name" maxlength="{{ limits.name }}" required><span class="error">Add their name.</span></div>
+      <div class="field"><label for="a-who">About them <span class="quiet">(optional)</span></label><input class="input" id="a-who" name="attribution" maxlength="{{ limits.attribution }}" placeholder="For example: teacher, Jaipur"></div>
+      <div class="field"><label class="check"><input type="checkbox" name="permission" value="yes" required><span>This reader agreed to have these words published with their name.</span></label><span class="error">You need their permission.</span></div>
+      <button class="btn btn-solid" type="submit">Publish note</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
