@@ -81,7 +81,7 @@
       {% if comm %}<a class="tag" href="{{ url_for('index', category_name='Community Hub') }}">{{ icon('users-three', True) }}Community Hub</a>{% endif %}
       {% if published %}{% set c = published|clock %}<time class="tag plain-tag" datetime="{{ published|iso }}" title="{{ published|when }}"{{ ' data-ago' if 'ago' in c }}>{{ c }}</time>{% endif %}
     </p>
-    <h1>{{ article.title }}</h1>
+    <h1>{{ article.title|curly }}</h1>
     <p class="by">
       {% if comm %}{% if article.author %}<span>by <a class="src" href="{{ url_for('public_profile', username=article.author.username) }}">{{ badge(source) }}{{ source }}</a>, a reader</span>{% else %}<span>by a reader</span>{% endif %}
       {% else %}<a class="src" href="{{ article.url }}" target="_blank" rel="noopener">{{ badge(source) }}{{ source }}</a>{% endif %}
@@ -128,11 +128,20 @@
       <a class="btn btn-s btn-soft" href="{{ url_for('login', next=request.path) }}">{{ icon('bookmark-simple') }}Save</a>
       {% endif %}
       <button class="btn btn-s btn-soft" type="button" data-share popovertarget="share">{{ icon('share-network') }}Share</button>
+      {% if not comm %}<button class="btn btn-s btn-soft" type="button" data-picture data-script="{{ asset('card.js') }}" data-photo-url="{{ asset('landing/hero-nirmahal-ghat-mobile-900.webp') }}">{{ icon('image') }}Share as picture</button>{% endif %}
       <button class="icon-btn soft" type="button" data-size-toggle aria-label="Text size">{{ icon('text-aa') }}</button>
       <button class="icon-btn soft only-wide" type="button" data-print aria-label="Print">{{ icon('printer') }}</button>
       {% if comm and session.user_id %}<button class="btn btn-s btn-quiet" type="button" data-report>{{ icon('flag') }}Report</button>{% endif %}
       {% if comm and session.is_admin %}<button class="btn btn-s btn-quiet" type="button" data-remove>{{ icon('trash') }}Delete post</button>{% endif %}
     </div>
+    {% if not comm %}
+    <dialog class="box picture" id="picture" aria-labelledby="picture-title">
+      <h2 class="h4" id="picture-title">Share as a picture</h2>
+      <p class="small">Sized for your WhatsApp status or Instagram story.</p>
+      <canvas width="1080" height="1920" role="img" aria-label="The headline and its main fact on a photo of the Ganges in Calcutta"></canvas>
+      <div class="box-acts"><button class="btn btn-soft" type="button" data-close>Close</button><button class="btn btn-soft" type="button" data-keep>{{ icon('download-simple') }}Save</button><button class="btn btn-solid" type="button" data-send>{{ icon('export') }}Share</button></div>
+    </dialog>
+    {% endif %}
     <div id="share" class="pop" popover>
       <button type="button" data-copy>{{ icon('link-simple') }}Copy the link</button>
       {% if comm %}<a href="https://wa.me/?text={{ (article.title ~ '\n' ~ address)|urlencode }}" target="_blank" rel="noopener">{{ icon('whatsapp-logo') }}WhatsApp</a>{% endif %}
@@ -179,7 +188,7 @@
     <div class="shelf">
       {% for a in related %}
       <article class="mini rise{{ '' if a.urlToImage else ' plain' }}">{% if a.urlToImage %}<div class="mini-photo" data-photo><img src="{{ a.urlToImage|photo }}" data-full="{{ a.urlToImage }}" alt="" width="400" height="300" loading="lazy" decoding="async"></div>{% endif %}
-        <h3><a href="{{ url_for('article_detail', article_hash_id=a.id) }}">{{ a.title }}</a></h3>
+        <h3><a href="{{ url_for('article_detail', article_hash_id=a.id) }}">{{ a.title|curly }}</a></h3>
         <p class="by"><span>{{ badge(a.source.name) }}{{ a.source.name }}</span>{% if a.publishedAt %}<time>{{ a.publishedAt|clock }}</time>{% endif %}</p></article>
       {% endfor %}
     </div>
@@ -188,7 +197,7 @@
   {% with slot=ad_slots.get('article') %}{% include "_ad.html" %}{% endwith %}
   <a class="promo rise" href="{{ url_for('brief') }}">
     <img src="{{ asset('landing/darjeeling-1200.webp') }}" alt="" width="1200" height="792" loading="lazy" decoding="async">
-    <span class="h3">Today's brief</span><span>The day's ten biggest stories, one screen each.</span><b class="btn btn-glass">{{ icon('play-fill', True) }}Play the brief</b>
+    <span class="h3">Today’s brief</span><span>The day's ten biggest stories, one screen each.</span><b class="btn btn-glass">{{ icon('play-fill', True) }}Play the brief</b>
   </a>
 </aside>
 </div>

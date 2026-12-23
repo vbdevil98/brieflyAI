@@ -3079,12 +3079,14 @@ def offline_page():
 def service_worker():
     """
     Offline support. Styles, scripts and the typeface are kept (their addresses change when they
-    do); pages always come from the network first, with the last 40 kept for when there is none.
+    do). Pages come from the network, but if the server takes longer than 2.5 seconds, fails or
+    cannot be reached, a page you opened before is shown at once from the last 40, and the reader is
+    told when the new one has arrived.
     Served from the root so it covers the whole site.
     """
     keep = [url_for('offline_page')] + [asset_url(f) for f in ('app.css', 'app.js', 'icons.svg', 'fonts/manrope.woff2', 'fonts/instrument-serif.woff2')]
     sw = """
-const FILES = 'brieflyai-files-v6', PAGES = 'brieflyai-pages-v6', OFFLINE = '/offline', MAX_PAGES = 40;
+const FILES = 'brieflyai-files-v7', PAGES = 'brieflyai-pages-v7', OFFLINE = '/offline', MAX_PAGES = 40;
 const KEEP = %s;
 const PERSONAL = /^\\/(admin|account|login|register|profile|share-your-experience|auth)/;
 
@@ -3102,6 +3104,22 @@ async function keepPage(request, response) {
   const saved = await cache.keys();
   for (const old of saved.slice(0, Math.max(0, saved.length - MAX_PAGES))) { await cache.delete(old); }
 }
+async function openPage(event, request, url) {
+  const personal = PERSONAL.test(url.pathname);
+  const fresh = fetch(request).then((response) => {
+    if (response.ok && response.type === 'basic' && !personal) { event.waitUntil(keepPage(request, response.clone())); }
+    return response;
+  });
+  const saved = personal ? null : await caches.match(request);
+  if (!saved) { return fresh.catch(() => caches.match(OFFLINE)); }
+  const first = await Promise.race([fresh.catch(() => null), new Promise((done) => setTimeout(done, 2500, null))]);
+  if (first && first.status < 500) { return first; }
+  event.waitUntil(fresh.then(async (response) => {
+    const page = response.ok && await self.clients.get(event.resultingClientId);
+    if (page) { page.postMessage({ fresh: url.pathname }); }
+  }).catch(() => { /* still no answer: the saved page stays */ }));
+  return saved;
+}
 self.addEventListener('fetch', (event) => {
   const request = event.request, url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) { return; }
@@ -3114,12 +3132,7 @@ self.addEventListener('fetch', (event) => {
   }
   if (request.mode !== 'navigate') { return; }
   if (url.pathname === '/logout') { event.waitUntil(caches.delete(PAGES)); return; }
-  event.respondWith(fetch(request).then((response) => {
-    if (response.ok && response.type === 'basic' && !PERSONAL.test(url.pathname)) {
-      event.waitUntil(keepPage(request, response.clone()));
-    }
-    return response;
-  }).catch(() => caches.match(request).then((hit) => hit || caches.match(OFFLINE))));
+  event.respondWith(openPage(event, request, url));
 });
 """ % json.dumps(keep)
     return Response(sw, mimetype='application/javascript', headers={'Cache-Control': 'no-cache'})
@@ -4619,10 +4632,36 @@ def _hold_worker_lease():
         return False
 
 
+# Render's free plan puts a site to sleep after 15 quiet minutes, and the next reader then waits up to
+# a minute. One small request to our own public address every ten minutes prevents that. It uses up
+# free hours: a month has 744 at most and an account gets 750, so only ONE free site per account can
+# stay awake all month. KEEP_AWAKE is "true", "false", or the last day to do it, like 2026-12-31.
+KEEP_AWAKE = os.environ.get('KEEP_AWAKE', 'true').strip().lower()
+KEEP_AWAKE_SECONDS = 600
+_awake = {'next': time.time() + KEEP_AWAKE_SECONDS}
+
+
+def stay_awake():
+    address = os.environ.get('RENDER_EXTERNAL_URL')
+    if not address or KEEP_AWAKE in ('0', 'false', 'no', 'off') or time.time() < _awake['next']:
+        return False
+    if re.fullmatch(r'\d{4}-\d\d-\d\d', KEEP_AWAKE) and datetime.now(INDIAN_TIMEZONE).date().isoformat() > KEEP_AWAKE:
+        return False
+    _awake['next'] = time.time() + KEEP_AWAKE_SECONDS
+    try:
+        requests.get(address.rstrip('/') + '/healthz', timeout=30, headers={'User-Agent': 'BrieflyAI staying awake'})
+        return True
+    except requests.RequestException as e:
+        app.logger.warning(f"Could not reach our own address to stay awake: {type(e).__name__}")
+        _awake['next'] = time.time() + 60
+        return False
+
+
 def _worker_loop():
     time.sleep(2)
     while True:
         _worker_state['beat'] = time.time()
+        stay_awake()
         try:
             with app.app_context():
                 # Feeds are free, so every process keeps its own list fresh; the AI jobs
@@ -4672,6 +4711,17 @@ def ago_filter(value):
 
 
 app.jinja_env.filters['ago'] = ago_filter
+
+
+def curly_filter(text):
+    """Typewriter quotes look wrong in a large serif, and feeds often mix both kinds in one headline."""
+    s = str(text or '')
+    for straight, opening, closing in (("'", '\u2018', '\u2019'), ('"', '\u201c', '\u201d')):
+        s = re.sub(r'(^|[\s(\[{/\u2018\u201c\u2013\u2014-])' + straight + r'(?=\S)', r'\1' + opening, s).replace(straight, closing)
+    return re.sub('\u2018(?=\\d\\ds?\\b)', '\u2019', s)
+
+
+app.jinja_env.filters['curly'] = curly_filter
 
 
 def clock_filter(value):
@@ -4759,6 +4809,7 @@ app.jinja_env.filters['iso'] = iso_filter
 # One small drawing per topic, used on chips, cards and circles (names from static/icons.svg).
 TOPIC_ICONS = {'india': 'map-pin', 'business': 'chart-line-up', 'world': 'globe-hemisphere-east',
                'sports': 'cricket', 'tech': 'cpu', 'entertainment': 'film-slate'}
+TOPIC_SHORT = {**TOPIC_LABELS, 'entertainment': 'Showbiz'}  # fits under a story circle
 
 
 def newsroom_badge(name):
@@ -4777,7 +4828,7 @@ def inject_news_helpers():
     part = ('night' if today.hour < 4 or today.hour >= 21 else 'morning' if today.hour < 12
             else 'afternoon' if today.hour < 17 else 'evening')
     return {'news_topics': NEWS_TOPICS, 'topic_labels': TOPIC_LABELS,
-            'topic_icons': TOPIC_ICONS, 'badge': newsroom_badge,
+            'topic_icons': TOPIC_ICONS, 'topic_short': TOPIC_SHORT, 'badge': newsroom_badge,
             'part_of_day': part, 'greeting': 'Good ' + ('evening' if part == 'night' else part),
             'today_label': f"{today.strftime('%A')}, {today.day} {today.strftime('%B')}",
             'today_iso': today.strftime('%Y-%m-%d'), 'story_days': STORY_RETENTION_DAYS}

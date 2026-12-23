@@ -734,7 +734,14 @@ td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 .faq details::details-content { block-size: 0; overflow: clip; transition: block-size .4s var(--ease), content-visibility .4s allow-discrete; } .faq details[open]::details-content { block-size: auto; }
 .faq p { padding: 0 32px 16px 16px; max-width: 64ch; }
 
+/* ---------- Share as a picture, home screen ---------- */
+.picture { max-width: 440px; text-align: center; } .picture p { margin-top: 4px; } .picture .box-acts { justify-content: center; margin-top: 16px; }
+.picture canvas { display: block; width: auto; height: min(56svh, 560px); aspect-ratio: 9 / 16; margin: 16px auto 0; border-radius: 16px; box-shadow: var(--lift-high); }
+.how { display: grid; gap: 16px; margin-top: 16px; } .how li { display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: center; } .how b { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--teal-soft); color: var(--teal); }
+
 /* ---------- Motion ---------- */
+.leaving body::after { content: ""; position: fixed; inset: 0 0 auto; z-index: 90; height: 3px; background: linear-gradient(90deg, #0e8a7c, #f2a33c); transform-origin: 0 0; animation: leaving 12s cubic-bezier(.1, .7, .2, 1) both; }
+@keyframes leaving { from { transform: scaleX(0); } to { transform: scaleX(.94); } }
 .js .rise { opacity: 0; translate: 0 32px; transition: opacity .7s var(--ease) var(--d, 0s), translate .7s var(--ease) var(--d, 0s), scale .4s var(--ease), box-shadow .4s var(--ease); }
 .js .rise.in { opacity: 1; translate: 0 0; }
 .js .rise.done { transition: scale .4s var(--ease), box-shadow .4s var(--ease), translate .4s var(--ease); }

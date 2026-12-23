@@ -20,7 +20,7 @@
   <a class="icon-btn" href="{{ url_for('index') }}" data-back-link aria-label="Close the brief">{{ icon('x') }}</a>
   {% if stories %}
   <nav class="steps" aria-label="Stories in this brief">
-    {% for a in stories %}<a href="#s{{ loop.index }}"><span class="sr">Story {{ loop.index }}: {{ a.title }}</span></a>{% endfor %}
+    {% for a in stories %}<a href="#s{{ loop.index }}"><span class="sr">Story {{ loop.index }}: {{ a.title|curly }}</span></a>{% endfor %}
     <a href="#end"><span class="sr">The end</span></a>
   </nav>
   {% endif %}
@@ -33,7 +33,7 @@
     {% if a.urlToImage %}<div class="slide-photo" data-photo><img class="slide-blur" src="{{ a.urlToImage|photo }}" alt="" width="400" height="225" {% if loop.index > 2 %}loading="lazy"{% endif %} decoding="async"><img src="{{ a.urlToImage|photo('cover') }}" data-full="{{ a.urlToImage }}" alt="" width="1200" height="675" {% if loop.index > 2 %}loading="lazy"{% endif %} decoding="async"></div>{% endif %}
     <div class="slide-text">
       <p class="cover-tags">{% if a.topic in topic_icons %}<span class="tag">{{ icon(topic_icons[a.topic], True) }}{{ topic_labels[a.topic] }}</span>{% endif %}{% if a.newsrooms and a.newsrooms|length > 1 %}<span class="tag" title="{{ a.newsrooms|join(', ') }}">{{ a.newsrooms|length }} newsrooms</span>{% endif %}</p>
-      <h2><a href="{{ url_for('article_detail', article_hash_id=a.id) }}">{{ a.title }}</a></h2>
+      <h2><a href="{{ url_for('article_detail', article_hash_id=a.id) }}">{{ a.title|curly }}</a></h2>
       <p class="sum"><mark>{{ a.key_fact }}</mark>{% if a.rest %} {{ a.rest }}{% endif %}</p>
       {% if a.groq_takeaways %}<ul class="takes">{% for t in a.groq_takeaways[:3] %}<li>{{ icon('check-circle-fill') }}<span>{{ t }}</span></li>{% endfor %}</ul>{% endif %}
       <p class="by"><a class="src" href="{{ a.url }}" target="_blank" rel="noopener">{{ badge(a.source.name) }}{{ a.source.name }}</a><time datetime="{{ a.publishedAt|iso }}" title="{{ a.publishedAt|when }}"{{ ' data-ago' if 'ago' in c }}>{{ c }}</time></p>

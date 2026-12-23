@@ -24,11 +24,11 @@
     {% if rings and brief_count >= 3 %}
     <div class="dawn-brief glass">
       <div class="dawn-brief-head">
-        <div><h2>Today's brief</h2><p>{{ brief_count }} stories, about {{ brief_minutes }} minute{{ 's' if brief_minutes != 1 }}</p></div>
+        <div><h2>Today’s brief</h2><p>{{ brief_count }} stories, about {{ brief_minutes }} minute{{ 's' if brief_minutes != 1 }}</p></div>
         <a class="btn btn-solid" href="{{ url_for('brief') }}">{{ icon('play-fill', True) }}Play</a>
       </div>
       <ul class="rings">
-        {% for a in rings %}<li><a class="ring" href="{{ url_for('brief') }}#s{{ ring_order[a.id] }}" title="{{ a.title }}"><span class="ring-photo"><img src="{{ a.urlToImage|photo }}" data-full="{{ a.urlToImage }}" alt="" width="64" height="64" decoding="async"></span><span class="ring-name">{{ topic_labels.get(a.topic) or a.source.name|replace('The ', '') }}</span><span class="sr">: {{ a.title }}</span></a></li>{% endfor %}
+        {% for a in rings %}<li><a class="ring" href="{{ url_for('brief') }}#s{{ ring_order[a.id] }}" title="{{ a.title }}"><span class="ring-photo"><img src="{{ a.urlToImage|photo }}" data-full="{{ a.urlToImage }}" alt="" width="64" height="64" decoding="async"></span><span class="ring-name">{{ topic_short.get(a.topic) or a.source.name|replace('The ', '') }}</span><span class="sr">: {{ a.title|curly }}</span></a></li>{% endfor %}
       </ul>
     </div>
     {% endif %}
@@ -44,7 +44,7 @@
   {% if lead.urlToImage %}<div class="cover-photo" data-photo><img src="{{ lead.urlToImage|photo('cover') }}" data-full="{{ lead.urlToImage }}" alt="" width="1200" height="675" fetchpriority="high"></div>{% endif %}
   <div class="cover-text">
     <p class="cover-tags"><span class="tag hot">{{ icon('fire-fill', True) }}Top story</span>{% if lead.newsrooms and lead.newsrooms|length > 1 %}<span class="tag" title="{{ lead.newsrooms|join(', ') }}">{{ lead.newsrooms|length }} newsrooms on it</span>{% endif %}</p>
-    <h2><a href="{{ url }}">{{ lead.title }}</a></h2>
+    <h2><a href="{{ url }}">{{ lead.title|curly }}</a></h2>
     {% if lead.key_fact %}<p class="cover-gist"><mark>{{ lead.key_fact }}</mark></p>
     {% elif lead.blurb %}<p class="cover-gist">{{ lead.blurb|truncate(170) }}</p>{% endif %}
     <p class="by">{% set c = lead.publishedAt|clock %}<a class="src" href="{{ lead.url }}" target="_blank" rel="noopener" title="Open the original at {{ lead.source.name }}">{{ badge(lead.source.name) }}{{ lead.source.name }}</a><time datetime="{{ lead.publishedAt|iso }}" title="{{ lead.publishedAt|when }}"{{ ' data-ago' if 'ago' in c }}>{{ c }}</time></p>
@@ -62,7 +62,7 @@
 {% if most_read %}
 <section class="part" aria-labelledby="read-title">
   <div class="head-line"><h2 class="h3" id="read-title">{{ icon('trend-up') }}Most read</h2><a class="more" href="{{ url_for('index', category_name='Popular Stories') }}">See all{{ icon('arrow-right', True) }}</a></div>
-  <ol class="ranked">{% for a in most_read %}<li class="rise"><a href="{{ url_for('article_detail', article_hash_id=a.id) }}">{{ a.title }}</a><span>{{ badge(a.source.name) }}{{ a.source.name }}</span></li>{% endfor %}</ol>
+  <ol class="ranked">{% for a in most_read %}<li class="rise"><a href="{{ url_for('article_detail', article_hash_id=a.id) }}">{{ a.title|curly }}</a><span>{{ badge(a.source.name) }}{{ a.source.name }}</span></li>{% endfor %}</ol>
 </section>
 {% endif %}
 
@@ -72,7 +72,7 @@
   <div class="shelf">
     {% for a in shelf.stories %}{% set c = a.publishedAt|clock %}
     <article class="mini rise"><div class="mini-photo" data-photo><img src="{{ a.urlToImage|photo }}" data-full="{{ a.urlToImage }}" alt="" width="400" height="300" loading="lazy" decoding="async"></div>
-      <h3><a href="{{ url_for('article_detail', article_hash_id=a.id) }}">{{ a.title }}</a></h3>
+      <h3><a href="{{ url_for('article_detail', article_hash_id=a.id) }}">{{ a.title|curly }}</a></h3>
       <p class="by"><span>{{ badge(a.source.name) }}{{ a.source.name }}</span><time datetime="{{ a.publishedAt|iso }}" title="{{ a.publishedAt|when }}"{{ ' data-ago' if 'ago' in c }}>{{ c }}</time></p></article>
     {% endfor %}
   </div>
@@ -85,7 +85,7 @@
     <div class="head-line"><h2 class="h3" id="latest-title"><i class="live" aria-hidden="true"></i>Just in</h2><a class="more" href="{{ url_for('index', category_name='All Articles') }}">See all{{ icon('arrow-right', True) }}</a></div>
     <ol class="stream">
       {% for art in latest[:8] %}{% set c = art.publishedAt|clock %}
-      <li><time datetime="{{ art.publishedAt|iso }}" title="{{ art.publishedAt|when }}"{{ ' data-ago' if 'ago' in c }}>{{ c }}</time><p><a class="t" href="{{ url_for('article_detail', article_hash_id=art.id) }}">{{ art.title }}</a><a class="src" href="{{ art.url }}" target="_blank" rel="noopener" title="Open the original at {{ art.source.name }}">{{ art.source.name }}</a></p></li>
+      <li><time datetime="{{ art.publishedAt|iso }}" title="{{ art.publishedAt|when }}"{{ ' data-ago' if 'ago' in c }}>{{ c }}</time><p><a class="t" href="{{ url_for('article_detail', article_hash_id=art.id) }}">{{ art.title|curly }}</a><a class="src" href="{{ art.url }}" target="_blank" rel="noopener" title="Open the original at {{ art.source.name }}">{{ art.source.name }}</a></p></li>
       {% endfor %}
     </ol>
   </section>
@@ -102,7 +102,7 @@
   <div class="shelf">
     {% for a in yesterday %}
     <article class="mini rise{{ '' if a.urlToImage else ' plain' }}">{% if a.urlToImage %}<div class="mini-photo" data-photo><img src="{{ a.urlToImage|photo }}" data-full="{{ a.urlToImage }}" alt="" width="400" height="300" loading="lazy" decoding="async"></div>{% endif %}
-      <h3><a href="{{ url_for('article_detail', article_hash_id=a.id) }}">{{ a.title }}</a></h3>
+      <h3><a href="{{ url_for('article_detail', article_hash_id=a.id) }}">{{ a.title|curly }}</a></h3>
       <p class="by"><span>{{ badge(a.source.name) }}{{ a.source.name }}</span></p></article>
     {% endfor %}
   </div>

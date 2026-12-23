@@ -43,14 +43,14 @@
   <picture class="hero-bg" aria-hidden="true"><source media="(min-width: 760px)" srcset="{{ asset('landing/hero-nirmahal-ghat-2400.webp') }}"><img src="{{ asset('landing/hero-nirmahal-ghat-mobile-900.webp') }}" alt="" width="900" height="1452" fetchpriority="high"></picture>
   <div class="wrap hero-in">
     <div class="hero-text">
-      <h1 id="hello">India's news, <br>one minute <br class="only-small-br">per story</h1>
+      <h1 id="hello">India’s news, <br>one minute <br class="only-small-br">per story</h1>
       <p class="lede">Every big story in under 60 words, with the original report one tap away. Free to read, no account needed.</p>
       <div class="cta"><a class="btn btn-solid btn-big" href="{{ url_for('brief') }}">{{ icon('play-fill', True) }}Play today's brief</a><a class="btn btn-glass btn-big" href="{{ url_for('index') }}">All top stories</a></div>
     </div>
     {% if sample %}
     <article class="ai hero-card rise">
       <div class="ai-head"><h2>{{ icon('sparkle-fill') }}AI summary</h2><span class="small quiet">A real one, from today</span></div>
-      <h3 class="h3"><a href="{{ url_for('article_detail', article_hash_id=sample.id) }}">{{ sample.title }}</a></h3>
+      <h3 class="h3"><a href="{{ url_for('article_detail', article_hash_id=sample.id) }}">{{ sample.title|curly }}</a></h3>
       <p class="answer"><mark>{{ sample.key_fact }}</mark><span class="rest"> {{ sample.rest }}</span></p>
       <h4 class="takes-title">Key takeaways</h4>
       <ul class="takes">{% for t in sample.groq_takeaways[:4] %}<li>{{ icon('check-circle-fill') }}<span>{{ t }}</span></li>{% endfor %}</ul>
@@ -70,7 +70,7 @@
         <div class="cover-photo" data-photo><img src="{{ a.urlToImage|photo('large') }}" data-full="{{ a.urlToImage }}" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
         <div class="cover-text">
           {% if a.topic in topic_icons %}<p class="cover-tags"><span class="tag">{{ icon(topic_icons[a.topic], True) }}{{ topic_labels[a.topic] }}</span></p>{% endif %}
-          <h3><a href="{{ url_for('article_detail', article_hash_id=a.id) }}">{{ a.title }}</a></h3>
+          <h3><a href="{{ url_for('article_detail', article_hash_id=a.id) }}">{{ a.title|curly }}</a></h3>
           <p class="by"><span>{{ badge(a.source.name) }}{{ a.source.name }}</span><time datetime="{{ a.publishedAt|iso }}" title="{{ a.publishedAt|when }}"{{ ' data-ago' if 'ago' in c }}>{{ c }}</time></p>
         </div>
       </article>

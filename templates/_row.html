@@ -10,7 +10,7 @@
   {% if img %}<div class="row-photo" data-photo><img src="{{ img|photo }}" data-full="{{ img }}" alt="" width="400" height="300" loading="lazy" decoding="async"></div>{% endif %}
   {% if topic and topic in topic_icons and topic != current_topic %}<span class="tag row-tag">{{ icon(topic_icons[topic], True) }}{{ topic_labels[topic] }}</span>{% endif %}
   <div class="row-main">
-    <h{{ row_level|default(3) }}><a href="{{ href }}">{{ art.title }}</a></h{{ row_level|default(3) }}>
+    <h{{ row_level|default(3) }}><a href="{{ href }}">{{ art.title|curly }}</a></h{{ row_level|default(3) }}>
     {% if art.key_fact %}<p class="gist"><mark>{{ art.key_fact }}</mark></p>
     {% elif art.blurb %}<p class="gist">{{ art.blurb|truncate(140) }}</p>{% endif %}
     <div class="by row-side">

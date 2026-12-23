@@ -313,6 +313,38 @@
   })();
   root.classList.add('ready');
 
+  /* --- A slow page shows at once that something is happening --- */
+  doc.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.hasAttribute('download') || a.origin !== location.origin || (a.pathname === location.pathname && a.hash)) { return; }
+    var t = setTimeout(function () { root.classList.add('leaving'); }, 250);
+    window.addEventListener('pagehide', function () { clearTimeout(t); root.classList.remove('leaving'); }, { once: true });
+    setTimeout(function () { root.classList.remove('leaving'); }, 60000);
+  });
+  window.addEventListener('pageshow', function () { root.classList.remove('leaving'); });
+
+  /* --- The server was slow, so the last version was shown. The new one has just arrived. --- */
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      if (!e.data || e.data.fresh !== location.pathname) { return; }
+      var b = $('#fresh');
+      if (!b) { b = doc.createElement('button'); b.type = 'button'; b.className = 'btn btn-solid fresh'; b.appendChild(doc.createElement('span')); doc.body.appendChild(b); }
+      $('span', b).textContent = 'See the latest version'; b.hidden = false;
+      b.addEventListener('click', function (ev) { ev.stopImmediatePropagation(); location.reload(); }, true);
+    });
+    if (navigator.serviceWorker.startMessages) { navigator.serviceWorker.startMessages(); }
+  }
+
+  /* --- On your home screen, like an app --- */
+  (function () {
+    var item = $('[data-install]'), ask = null;
+    if (!item || matchMedia('(display-mode: standalone)').matches || navigator.standalone) { return; }
+    var apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    if (apple) { item.closest('li').hidden = false; }
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ask = e; item.closest('li').hidden = false; });
+    item.addEventListener('click', function () { if (ask) { ask.prompt(); ask = null; item.closest('li').hidden = true; } else { $('#install').showModal(); } });
+  })();
+
   /* --- "Back" goes back to where you were, not always to the news --- */
   $$('[data-back-link]').forEach(function (a) {
     a.addEventListener('click', function (e) {

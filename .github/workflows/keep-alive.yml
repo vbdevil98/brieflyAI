@@ -3,12 +3,12 @@ name: Keep BrieflyAI awake
 # A free Render site goes to sleep after 15 quiet minutes and then takes about a minute to open.
 # Every 10 minutes this asks the small health page (about 1 KB) for a sign of life. That also
 # touches the database, so the free Supabase project is never paused for being idle.
-# It rests from 1:30 am to 5:30 am India time: Render gives 750 free hours a month, shared by every
-# free site in the account, and a month has up to 744, so running all night could use them up.
-# GitHub allows one run every 5 minutes at most; the old "every minute" schedule never ran at all.
+# This is the second line: the site already keeps itself awake (see KEEP_AWAKE in Rev14.py).
+# Render gives 750 free hours a month, shared by every free site in the account, and a month has up
+# to 744, so only one free site per account can stay awake all the time.
 on:
   schedule:
-    - cron: '*/10 0-19 * * *'
+    - cron: '7,17,27,37,47,57 * * * *'
   workflow_dispatch:
 
 permissions: {}

@@ -145,6 +145,7 @@
       <li><a href="{{ url_for('login') }}">Sign in or create an account</a></li>
       {% endif %}
       <li><button class="menu-btn" type="button" data-theme-toggle aria-label="Use the dark theme"><span>Dark theme</span>{{ icon('moon') }}</button></li>
+      <li hidden><button class="menu-btn" type="button" data-install><span>Add to your home screen</span>{{ icon('plus-square') }}</button></li>
     </ul>
     <h2>BrieflyAI</h2>
     <ul class="two">
@@ -154,6 +155,11 @@
   </nav>
 </dialog>
 
+<dialog id="install" class="box" aria-labelledby="install-title">
+  <h2 class="h4" id="install-title">BrieflyAI on your home screen</h2>
+  <ol class="how"><li><b>1</b><span>Tap the share button {{ icon('export') }} of your browser.</span></li><li><b>2</b><span>Scroll down and tap Add to Home Screen {{ icon('plus-square') }}.</span></li><li><b>3</b><span>Tap Add. It then opens full screen, like an app.</span></li></ol>
+  <div class="box-acts"><button class="btn btn-solid" type="button" data-close>Got it</button></div>
+</dialog>
 <dialog id="keys" class="box" aria-labelledby="keys-title">
   <h2 class="h4" id="keys-title">Keyboard shortcuts</h2>
   <dl class="keys">
