@@ -12,7 +12,7 @@
       <h2 class="h5" id="chai-id">Copy the UPI ID</h2>
       <p class="upi"><code id="upi-id">{{ upi_id.split('@')[0] }}@<wbr>{{ upi_id.split('@')[1] }}</code><button class="btn btn-solid" type="button" data-copy-id>{{ icon('copy') }}Copy</button></p>
       <p>Open Google Pay, PhonePe, Paytm or any other UPI app, paste it and pay what you like.</p>
-      <p class="quiet small">{% if upi_name %}Before you pay, your app shows whose account it is. Check that it says {{ upi_name }}.{% else %}Before you pay, your app shows a person’s name instead of BrieflyAI. That is right: one person runs this site.{% endif %}</p>
+      <p class="quiet small">{% if upi_name %}Before you pay, your app shows whose account it is. Check that it says {{ upi_name }}.{% else %}Before you pay, your app shows a person’s name instead of BrieflyAI. That is right: {% if owner_name %}<a href="{{ url_for('about') }}">one person</a> runs this site.{% else %}one person runs this site.{% endif %}{% endif %}</p>
     </section>
     <section aria-labelledby="chai-code">
       <h2 class="h5" id="chai-code">Scan the code</h2>
