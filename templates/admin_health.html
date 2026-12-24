@@ -24,6 +24,15 @@
     {% else %}<p class="quiet" style="margin-top:8px">No limit is set. {{ '%.2f'|format(traffic.used_gb) }} GB used so far this month.</p>{% endif %}
   </section>
 
+  <section aria-labelledby="h-readers">
+    <h2 class="h4" id="h-readers">Readers</h2>
+    <p class="quiet" style="margin-top:8px">People who had a page open for four seconds, by day. This is what a sponsor asks for.</p>
+    {% if readers %}<div class="scroll" style="margin-top:16px"><table>
+      <thead><tr><th scope="col">Day</th>{% for p, label in read_places.items() %}<th scope="col" class="r">{{ label }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for day, counts in readers %}<tr><td>{{ day|day }}</td>{% for p in read_places %}<td class="r">{{ counts.get(p, 0) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p class="quiet">Nobody yet since the last restart.</p>{% endif %}
+  </section>
+
   <section aria-labelledby="h-space">
     <h2 class="h4" id="h-space">Database space</h2>
     {% if report.size_bytes %}

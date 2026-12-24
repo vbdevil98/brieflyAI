@@ -180,6 +180,10 @@
     </a>
     {% endfor %}
 
+ {%- if can_support and article.key_fact %}
+    <p class="quiet small ask"><a href="{{ url_for('support') }}">Did BrieflyAI save you time? Buy us a chai, from ₹50</a></p>
+    {%- endif %}
+
     {% if comments or session.user_id %}
     <section class="talk" id="comments" aria-labelledby="talk-title">
       <div class="talk-head">

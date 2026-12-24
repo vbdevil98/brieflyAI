@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Support BrieflyAI With a Chai | BrieflyAI{% endblock %}
+{% block meta_description %}BrieflyAI is free for everybody. If it saves you time, buy us a chai: from ₹50, with any UPI app, straight to us and without a fee.{% endblock %}
+{% block content %}
+<div class="school">
+  <div class="page-head">
+    <h1 class="h2">Buy us a chai</h1>
+    <p class="lede" style="margin-top:12px">BrieflyAI is free for everybody and stays free. If it saves you time, you can help pay for the server, the AI and the web address.</p>
+  </div>
+  <div class="chai" id="chai">
+    <section aria-labelledby="chai-id">
+      <h2 class="h5" id="chai-id">Copy the UPI ID</h2>
+      <p class="upi"><code id="upi-id">{{ upi_id }}</code><button class="btn btn-solid" type="button" data-copy-id>{{ icon('copy') }}Copy</button></p>
+      <p>Open Google Pay, PhonePe, Paytm or any other UPI app, paste it and pay what you like.</p>
+      <p class="quiet small">Before you pay, your app shows whose account it is. Check that it says {{ upi_name }}.</p>
+    </section>
+    <section aria-labelledby="chai-code">
+      <h2 class="h5" id="chai-code">Scan the code</h2>
+      <fieldset class="times"><legend class="sr">How much</legend>
+        {% for a in amounts %}<label><input type="radio" name="chai" value="{{ a }}"{% if loop.first %} checked{% endif %}><span>₹{{ a }}</span></label>{% endfor %}
+      </fieldset>
+      <div class="chai-code"><img src="{{ url_for('support_qr', rupees=amounts[0]) }}" data-code="{{ url_for('support_qr', rupees=0)|replace('qr-0', 'qr-AMOUNT') }}" alt="UPI code for ₹{{ amounts[0] }}" width="264" height="264"></div>
+      <p class="quiet small">Scan it with your UPI app. Reading on that same phone? Take a screenshot and choose it in the app’s scanner.</p>
+    </section>
+  </div>
+  <p class="quiet small" style="padding:24px 0 64px">This is a thank you and nothing more: it unlocks nothing, it is not a charitable donation and there is no tax receipt. The money goes from your bank to ours; this site sees neither. Paid by mistake? Write to <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> with the UPI reference.</p>
+</div>
+{% endblock %}

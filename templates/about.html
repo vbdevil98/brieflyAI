@@ -7,6 +7,8 @@
     <h1 class="h1">About BrieflyAI</h1>
     <p class="lede" style="margin-top:16px">BrieflyAI reads India’s news and gives you every big story in under a minute. It is made in India, free to read, and it always shows you where a story came from.</p>
 
+    {% if owner_name %}<p>BrieflyAI is made and published by {{ owner_name }}.</p>{% endif %}
+
     <h2>Where the stories come from</h2>
     <p>From the public news feeds of {{ sources[:-1]|join(', ') }}{% if sources|length > 1 %} and {% endif %}{{ sources[-1] }}. We have no reporters of our own. The reporting is theirs, and every newsroom’s name on this site opens the original.</p>
 
@@ -29,7 +31,7 @@
 
 {% endif %}
     <h2>How it stays free</h2>
-    <p>{% if adsense_client %}BrieflyAI may show ads from Google to pay its costs, and they are always labelled. {% endif %}Your name, email address and reading are not for sale. The <a href="{{ url_for('privacy') }}">privacy policy</a> says exactly what is kept and why.</p>
+    <p>{% if adsense_client %}BrieflyAI may show ads from Google beside its summaries, and they are always labelled. {% endif %}A page can have a <a href="{{ url_for('advertise') }}">sponsor</a>, whose line always says so.{% if can_support %} Readers can <a href="{{ url_for('support') }}">buy us a chai</a>.{% endif %} None of them decides what you read. The school page has no ads from Google and no tracker. Your name, email address and reading are not for sale. The <a href="{{ url_for('privacy') }}">privacy policy</a> says exactly what is kept and why.</p>
   </article>
 </div>
 {% endblock %}

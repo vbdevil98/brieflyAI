@@ -26,6 +26,7 @@
   {% endif %}
 </div>
 {% if stories|length >= 4 %}
+{% with place='hindi' %}{% include "_sponsor.html" %}{% endwith %}
 <div class="hindi-list" lang="hi">
   {% for a in stories %}
   <article class="hindi-story rise" id="k{{ loop.index }}" data-read>

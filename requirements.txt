@@ -26,3 +26,6 @@ langchain-core==1.9.6
 
 # Sign in with Google
 google-auth==2.63.7
+
+# The payment code on the support page (one small file, needs nothing else)
+segno==1.6.6

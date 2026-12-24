@@ -1,0 +1,3 @@
+{# One line from the sponsor of a place, marked in the language of the page. Needs: place #}
+{% set sponsor = sponsor_of(place) %}{% set marked = 'प्रायोजित' if place == 'hindi' or hindi is defined and hindi is sameas true else 'Sponsored' %}
+{% if sponsor %}<aside class="sponsor" aria-label="{{ marked }}"><span>{{ marked }}</span><p><a href="{{ sponsor.url }}" target="_blank" rel="sponsored noopener" data-track="sponsor" data-method="{{ place }}">{{ sponsor.name }}</a>{% if sponsor.line %} {{ sponsor.line }}{% endif %}</p></aside>{% endif %}

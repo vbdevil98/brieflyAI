@@ -44,6 +44,7 @@
       <h2 class="h4" id="s-thought">{{ icon('lightbulb') }}{{ 'आज का विचार' if hindi else 'Thought for the day' }}</h2>
       <blockquote>{{ thought }}</blockquote><p class="quiet">{{ thought_by }}</p>
     </section>
+    {% with place='school' %}{% include "_sponsor.html" %}{% endwith %}
   </div>
   {% else %}
   <div class="empty"><p>{{ 'अगली असेंबली की ख़बरें अभी तैयार हो रही हैं। कुछ मिनट बाद फिर देखें।' if hindi else 'The headlines for the next assembly are being chosen. Come back in a few minutes.' }}</p><a class="btn btn-solid" href="{{ url_for('index') }}">{{ 'आज की ख़बरें' if hindi else 'See today’s top stories' }}</a></div>
@@ -52,6 +53,7 @@
     {% if hindi %}<a class="plain-link" lang="en" href="{{ url_for('school_assembly') }}">Read these headlines in English</a>
     {% elif hindi_on and other_ready %}<a class="plain-link" lang="hi" href="{{ url_for('school_assembly_hindi') }}">यही ख़बरें हिंदी में पढ़ें</a>{% endif %}
     <p class="quiet small">{% if hindi %}यह पन्ना हर स्कूल दिन के लिए अपने आप नया होता है: दोपहर दो बजे से अगले दिन की असेंबली के लिए। वाक्य AI ने मूल रिपोर्टों से लिखे हैं, इसलिए पढ़ने से पहले एक बार देख लें।{% else %}This page renews itself for every school day, from two in the afternoon for the next morning. AI wrote the sentences from the newsrooms’ reports, so read them once before you read them out.{% endif %}</p>
+    <p class="quiet small">{% if hindi %}इस पन्ने पर न विज्ञापन नेटवर्क है, न कोई ट्रैकर।{% else %}No ad network and no tracker on this page. {% if not sponsor_of('school') %}A school, a bookshop or a coaching class can <a href="{{ url_for('advertise') }}">support it with one line</a>.{% endif %}{% endif %}</p>
   </div>
 </div>
 {% endblock %}

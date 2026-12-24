@@ -19,7 +19,7 @@
     </ul>
 
     <h2 id="reading">When you read</h2>
-    <p>For each story we keep one number: how many times it was opened. It is not connected to you. We do not keep a history of what any reader looked at.</p>
+    <p>For each story we keep one number: how many times it was opened. For our main pages we keep one number a day: how many times they were read. None of them is connected to you, and we do not keep a history of what any reader looked at.</p>
     <p>Our servers see your internet address (IP address), as every website does. We use it in memory for a short time to stop abuse, such as somebody guessing passwords. Technical logs, which can include internet addresses, are kept by our hosting company for a limited time.</p>
     <p>Photos load straight from the newsrooms that took them, so their servers see your internet address too. The same happens when you open an original report.</p>
 
@@ -46,7 +46,9 @@
     {% if ga_measurement_id %}
     <p>Google Analytics counts visits and shows us which pages are read and how often things such as Share, Save and Listen are used. It sets its own cookies and does not tell us who you are. You can block it with <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener">Google’s browser add on</a>.</p>
     {% endif %}
+    <p>The school assembly page loads neither of them, because children read it.</p>
     {% endif %}
+    <p>A sponsored line is a plain link. The sponsor learns nothing about you unless you open it.{% if can_support %} If you <a href="{{ url_for('support') }}">support us</a>, the payment goes from your UPI app to our bank account. We see what the bank shows us: your name, the amount and your note. This site stores nothing about it.{% endif %}</p>
 
     <h2 id="device">On your device</h2>
     <p>BrieflyAI itself sets two cookies: one keeps you signed in, one remembers whether you chose the light or the dark theme. Your browser also keeps the stories you save without an account, your text size, your language, unfinished posts, the last few stories you opened and pages for reading offline. Those stay on your device and are never sent to us.</p>

@@ -13,6 +13,7 @@
 
     <h2 id="what">What BrieflyAI is</h2>
     <p>BrieflyAI gathers news stories from the public feeds of newsrooms and uses artificial intelligence to write short summaries and key takeaways. It also has a Community Hub where registered readers can post stories and comments. BrieflyAI is free to use.</p>
+    <p>It may earn money from ads and from <a href="{{ url_for('advertise') }}">sponsors</a>. Both are always marked, and neither decides what is written here.{% if can_support %} Readers can also <a href="{{ url_for('support') }}">support it</a>. That is a gift: it buys nothing, and nothing is owed in return.{% endif %}</p>
 
     <h2 id="ai">AI can be wrong</h2>
     <p>Summaries and takeaways are written automatically. They can be incomplete, out of date or simply wrong. They are general information only, and not legal, financial, medical or any other professional advice. Read the original article before relying on a story, and do not make important decisions based on a summary alone.</p>

@@ -423,6 +423,30 @@
     b.addEventListener('click', function () { speechSynthesis.cancel(); if (on) { set(false); } else { set(true); B.track('listen', { content_type: location.pathname.split('/')[1] }); read(0); } });
     addEventListener('pagehide', function () { speechSynthesis.cancel(); });
   })();
+  /* --- One more reader of this page: a number, nothing about who --- */
+  if (doc.body.dataset.place && navigator.sendBeacon) {
+    var look, countReader = function () { clearTimeout(look); if (!doc.hidden) { look = setTimeout(function () { doc.removeEventListener('visibilitychange', countReader); navigator.sendBeacon('/api/seen/page/' + doc.body.dataset.place); }, 4000); } };
+    doc.addEventListener('visibilitychange', countReader); countReader();
+  }
+
+  /* --- Buy us a chai: the code follows the amount --- */
+  (function () {
+    var box = $('#chai'); if (!box) { return; }
+    var img = $('[data-code]', box), id = $('#upi-id').textContent.trim();
+    $$('[name="chai"]').forEach(function (r) { r.addEventListener('change', function () { img.src = img.dataset.code.replace('AMOUNT', r.value); img.alt = 'UPI code ' + (r.value === '0' ? 'for any amount' : 'for ₹' + r.value); }); });
+    $('[data-copy-id]', box).addEventListener('click', function () {
+      B.track('support', { method: 'copy' });
+      navigator.clipboard.writeText(id).then(function () { B.say('UPI ID copied. Paste it in your UPI app.'); }, function () { B.say('Copying is not allowed in this browser. Hold your finger on the ID to copy it.'); });
+    });
+  })();
+
+  /* --- An ad pinned to the bottom edge must not cover the tab bar --- */
+  if (window.MutationObserver && $('script[src*="adsbygoogle"]')) {
+    new MutationObserver(function () {
+      var pinned = $('ins.adsbygoogle[data-anchor-status="displayed"]'), r = pinned && pinned.getBoundingClientRect();
+      root.style.setProperty('--pinned', (r && r.top > innerHeight / 2 ? Math.round(innerHeight - r.top) : 0) + 'px');
+    }).observe(doc.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-anchor-status'] });
+  }
   if (!$('.hero')) { B.store.set('reader', '1'); } /* somebody who reads: the front page then opens the news at once */
 
   /* --- "Back" goes back to where you were, not always to the news --- */

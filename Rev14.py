@@ -131,9 +131,23 @@ ADSENSE_SLOTS = {
     if re.fullmatch(r'\d{6,20}', slot)
 }
 ADSENSE_ON_LANDING = (os.environ.get('ADSENSE_ON_LANDING') or '').strip().lower() in ('1', 'true', 'yes', 'on')
-# Pages with real reading content. AdSense policy keeps ads off sign in, account, error and
-# thank you pages, so those are never listed here.
-ADS_ENDPOINTS = {'index', 'article_detail', 'search_results'} | ({'landing'} if ADSENSE_ON_LANDING else set())
+# Pages with real reading content. AdSense policy keeps ads off sign in, account, error, search and
+# thank you pages, so those are never listed here. A listed page carries ads only when enough of the
+# words on it are ours (g.own_words): Google allows none beside copied headlines or an empty page.
+ADS_ENDPOINTS = {'index', 'article_detail', 'hindi_news', 'day_news'} | ({'landing'} if ADSENSE_ON_LANDING else set())
+# Pages read by children. No ads and no visitor counting there, whatever the settings say.
+QUIET_ENDPOINTS = {'school_assembly', 'school_assembly_hindi'}
+
+# --- Support from readers and sponsors ---------------------------------------------------
+# Readers pay straight to this UPI ID: no payment company, no fee, nothing stored here. Without it
+# the support page does not exist and nothing links to it.
+UPI_ID = (os.environ.get('UPI_ID') or '').strip()
+if not re.fullmatch(r'[A-Za-z0-9._\-]{2,100}@[A-Za-z][A-Za-z0-9]{1,40}', UPI_ID):
+    UPI_ID = ''
+UPI_NAME = re.sub(r'[^\w .&-]', '', os.environ.get('UPI_NAME') or '').strip()[:40] or 'BrieflyAI'
+SUPPORT_AMOUNTS = (50, 100, 250, 500)
+# Who is behind the site, for the About page. Shown only when it is set.
+OWNER_NAME = re.sub(r'[^\w .\'-]', '', os.environ.get('OWNER_NAME') or '').strip()[:60]
 # Extra ads.txt lines for other ad networks, separated by ";" or new lines.
 # Google Analytics 4 measurement id; set GA_MEASUREMENT_ID to "off" to remove analytics.
 _ga = (os.environ.get('GA_MEASUREMENT_ID') or 'G-CV5LWJ7NQ7').strip()
@@ -1777,6 +1791,7 @@ def index(page=1, category_name='All Articles'):
 
     # /news is the homepage; /category/<name> always shows the full list.
     is_home = page == 1 and 'category_name' not in (request.view_args or {})
+    g.own_words = is_home and len([a for a in top_stories(limit=12) if a.get('groq_summary')]) >= 6
     if is_home:
         lists = _home_lists()
         synthesis = get_daily_synthesis()
@@ -1804,8 +1819,11 @@ def index(page=1, category_name='All Articles'):
     else:
         items = latest_articles()
     page_items, total_pages = get_paginated_articles(items, page, per_page)
+    page_items = decorate_articles(page_items)
+    if category_name != 'Community Hub':
+        g.own_words = sum(bool(a.get('groq_summary')) for a in page_items) >= max(6, 0.6 * len(page_items))
     return render_template("list.html",
-                           articles=decorate_articles(page_items),
+                           articles=page_items,
                            selected_category=category_name,
                            current_page=page, total_pages=total_pages,
                            page_args={'category_name': category_name},
@@ -1865,6 +1883,7 @@ def day_news(date):
     if len(stories) < 8:  # a quiet or very recent day: headlines too
         have = {a['id'] for a in stories}
         stories += [a for a in articles_for_date(date) if a['id'] not in have][:60]
+    g.own_words = len([a for a in stories if a.get('groq_summary')]) >= 8 or date in days_with_stories()
     told = days_with_stories()
     later = [d for d in told if d > date]
     earlier = [d for d in told if d < date]
@@ -1997,6 +2016,7 @@ def article_detail(article_hash_id):
             g.page_seconds = 15  # show the story now, and its comments when the database is back
 
     others, next_up, hindi, past_day = [], [], None, None
+    g.own_words = not is_community_article and bool(article_data.get('groq_summary'))
     if not is_community_article:
         at = _parse_iso(article_data.get('publishedAt'))
         day = at.astimezone(INDIAN_TIMEZONE).date().isoformat() if at else ''
@@ -2028,6 +2048,61 @@ def story_seen(article_hash_id):
                             .filter_by(article_hash_id=article_hash_id).first()):
         return '', 204
     _record_article_view(article_hash_id)
+    READERS.add('story')
+    return '', 204
+
+
+# How many people read each part of the site, day by day: a plain number for every place, nothing
+# about the reader. Sponsors ask for it, and it shows what is worth building.
+READ_PLACES = {'news': 'News', 'story': 'Stories', 'brief': 'Brief', 'school': 'School assembly', 'hindi': 'Hindi', 'support': 'Support', 'advertise': 'Sponsoring'}
+
+
+class _Readers:
+    def __init__(self):
+        self.lock, self.new, self.days, self.flushed_at, self.told_at = threading.Lock(), defaultdict(int), {}, 0.0, 0.0
+
+    def add(self, place):
+        with self.lock:
+            self.new[(datetime.now(INDIAN_TIMEZONE).date().isoformat(), place)] += 1
+
+    def flush(self, min_gap=0):
+        if time.time() - self.flushed_at < min_gap:
+            return
+        with self.lock:
+            fresh, self.new = self.new, defaultdict(int)
+        try:
+            days = _meta_get('readers') or {}
+            for (day, place), count in fresh.items():
+                days.setdefault(day, {})[place] = days.get(day, {}).get(place, 0) + count
+            days = {day: days[day] for day in sorted(days)[-90:]}
+            if fresh:
+                _meta_set('readers', days)
+            self.days, self.flushed_at = days, time.time()
+        except Exception as e:
+            db.session.rollback()
+            app.logger.warning(f"Reader numbers not saved: {e}")
+            with self.lock:
+                for key, count in fresh.items():
+                    self.new[key] += count
+            return
+        if fresh and time.time() - self.told_at > 1800:  # in the log as well, which outlives a temporary database
+            self.told_at = time.time()
+            today = self.days.get(datetime.now(INDIAN_TIMEZONE).date().isoformat(), {})
+            app.logger.info('Read by people today: ' + ', '.join(f'{label} {today[p]}' for p, label in READ_PLACES.items() if today.get(p)))
+
+    def report(self, days=14):
+        self.flush()
+        return [(day, self.days[day]) for day in sorted(self.days, reverse=True)[:days]]
+
+
+READERS = _Readers()
+
+
+@app.route('/api/seen/page/<place>', methods=['POST'])
+@rate_limit(30, 60, scope='seen_page')
+def page_seen(place):
+    if place in READ_PLACES and place != 'story' and not is_crawler():
+        READERS.add(place)
     return '', 204
 
 
@@ -2510,7 +2585,7 @@ def privacy():
 # ==============================================================================
 # --- Terms of service ---
 # ==============================================================================
-TERMS_UPDATED = "23 December 2026"
+TERMS_UPDATED = "24 December 2026"
 PRIVACY_UPDATED = "24 December 2026"
 CONTACT_EMAIL = os.environ.get('CONTACT_EMAIL', 'vbansal639@gmail.com')
 
@@ -3017,7 +3092,7 @@ def sitemap():
     if HINDI_ON and GROQ_KEYS:
         add(url_for('hindi_news', _external=True), 'hourly', '0.9')
         add(url_for('school_assembly_hindi', _external=True), 'daily', '0.8', _utcnow())
-    for endpoint in ('about', 'contact', 'privacy', 'terms'):
+    for endpoint in ('about', 'contact', 'advertise', 'privacy', 'terms'):
         add(url_for(endpoint, _external=True), 'monthly', '0.4')
     for category in app.config['CATEGORIES']:
         if category == 'Community Hub' and not _has_community_posts():
@@ -3109,9 +3184,65 @@ def favicon_ico():
 
 @app.context_processor
 def inject_ads():
-    on_page = bool(ADSENSE_CLIENT_ID) and request.endpoint in ADS_ENDPOINTS
-    return {'adsense_client': ADSENSE_CLIENT_ID, 'ads_on_page': on_page,
-            'ad_slots': ADSENSE_SLOTS if on_page else {}, 'ga_measurement_id': GA_MEASUREMENT_ID}
+    on_page = bool(ADSENSE_CLIENT_ID) and request.endpoint in ADS_ENDPOINTS and (g.get('own_words', False) or request.endpoint == 'landing')
+    return {'adsense_client': ADSENSE_CLIENT_ID, 'ads_on_page': on_page, 'ad_slots': ADSENSE_SLOTS if on_page else {},
+            'ga_measurement_id': '' if request.endpoint in QUIET_ENDPOINTS else GA_MEASUREMENT_ID,
+            'can_support': bool(UPI_ID), 'sponsor_of': sponsor_of, 'owner_name': OWNER_NAME}
+
+
+# Sponsors, one for each place, in data/sponsors.json:
+# {"school": {"name": "...", "line": "...", "url": "https://...", "until": "2027-01-31"}}
+SPONSOR_PLACES = ('brief', 'school', 'hindi')
+
+
+def _read_sponsors():
+    try:
+        with open(os.path.join(app.root_path, 'data', 'sponsors.json'), encoding='utf-8') as file:
+            found = json.load(file)
+        return {place: s for place, s in found.items() if place in SPONSOR_PLACES and isinstance(s, dict)
+                and s.get('name') and str(s.get('url', '')).startswith('https://') and datetime.strptime(s.get('until', ''), '%Y-%m-%d')}
+    except (OSError, ValueError) as e:
+        app.logger.error(f"data/sponsors.json could not be read: {e}")
+        return {}
+
+
+_SPONSORS = _read_sponsors()
+
+
+def sponsor_of(place):
+    """The sponsor of a place, as long as it is paid for."""
+    sponsor = _SPONSORS.get(place)
+    return sponsor if sponsor and sponsor['until'] >= datetime.now(INDIAN_TIMEZONE).date().isoformat() else None
+
+
+@app.route('/advertise')
+@page_cache(3600)
+def advertise():
+    """What can be sponsored, and what never can."""
+    return render_template('advertise.html')
+
+
+@app.route('/support')
+@page_cache(3600)
+def support():
+    if not UPI_ID:
+        abort(404)
+    return render_template('support.html', upi_id=UPI_ID, upi_name=UPI_NAME, amounts=SUPPORT_AMOUNTS)
+
+
+@app.route('/support/qr-<int:rupees>.svg')
+def support_qr(rupees):
+    """The code any UPI app can scan. Nothing passes through this site."""
+    if not UPI_ID or not (rupees == 0 or 10 <= rupees <= 5000):
+        abort(404)
+    import io
+    import segno
+    from urllib.parse import quote
+    # The ID stays as it is and spaces become %20: some apps show "+" and refuse "%40".
+    link = f"upi://pay?pa={UPI_ID}&pn={quote(UPI_NAME, safe='')}{f'&am={rupees}' if rupees else ''}&cu=INR&tn={quote('BrieflyAI', safe='')}"
+    out = io.BytesIO()
+    segno.make(link, error='m', micro=False).save(out, kind='svg', scale=8, border=3, dark='#16140f', light='#ffffff', xmldecl=False, svgclass=None, lineclass=None)
+    return Response(out.getvalue(), mimetype='image/svg+xml', headers={'Cache-Control': 'public, max-age=86400'})
 
 
 @app.route('/ads.txt')
@@ -3133,7 +3264,7 @@ def admin_storage():
     if not _is_admin():
         abort(403)
     TRAFFIC.flush()
-    return render_template("admin_health.html", report=database_storage_report(), traffic=TRAFFIC.report(),
+    return render_template("admin_health.html", report=database_storage_report(), traffic=TRAFFIC.report(), readers=READERS.report(), read_places=READ_PLACES,
                            checks=setup_checks(), feeds=feed_report(), summaries_today=_summaries_today(),
                            groq_per_day=GROQ_LIMITS['rpd'])
 
@@ -5303,6 +5434,7 @@ def _worker_loop():
                     if not database_is_away():
                         translate_backlog()
                 TRAFFIC.flush(min_gap=60)
+                READERS.flush(min_gap=60)
                 announce_new_pages()
         except Exception as e:
             app.logger.error(f"Background worker tick failed: {e}", exc_info=True)
@@ -5635,6 +5767,7 @@ def hindi_news():
     wanted = decorate_articles(_hindi_wanted())
     told = hindi_of([a['id'] for a in wanted])
     stories = [dict(a, hindi=told[a['id']]) for a in wanted if a['id'] in told][:12]
+    g.own_words = len(stories) >= 4
     words = sum(len(s['hindi']['summary'].split()) + len(s['hindi']['title'].split()) for s in stories)
     return render_template('hindi.html', stories=stories, minutes=max(1, round(words / 180)),
                            day=hindi_date(datetime.now(INDIAN_TIMEZONE)), day_with_year=hindi_date(datetime.now(INDIAN_TIMEZONE), True))
@@ -5797,6 +5930,9 @@ def _school_page(hindi):
             n += 1
             text.append(f"{n}. {line['text']}")
     text.append(f"\n*{'आज का विचार' if hindi else 'Thought for the day'}*\n{saying} ({by})")
+    sponsor = sponsor_of('school')
+    if sponsor:
+        text.append(f"\n{'सहयोग' if hindi else 'Supported by'}: {sponsor['name']}")
     text.append(f"\n{url_for('school_assembly_hindi' if hindi else 'school_assembly', _external=True)}")
     words = sum(len(line['text'].split()) for s in sections for line in s['lines'])
     return render_template('school.html', hindi=hindi, sections=sections, count=count, thought=saying, thought_by=by, date=date,

@@ -52,7 +52,8 @@
         <button class="btn btn-glass" type="button" data-open="remind">{{ icon('bell-ringing') }}Remind me every day</button>
         <button class="btn btn-glass" type="button" data-restart>Start again</button>
       </div>
-      {% if hindi_on %}<p class="small" style="margin-top:16px"><a href="{{ url_for('hindi_news') }}" lang="hi">यही ख़बरें हिंदी में पढ़ें</a></p>{% endif %}
+      {% if hindi_on or can_support %}<p class="small" style="margin-top:16px">{% if hindi_on %}<a href="{{ url_for('hindi_news') }}" lang="hi">यही ख़बरें हिंदी में पढ़ें</a>{% endif %}{% if can_support %}{% if hindi_on %}<br>{% endif %}<a href="{{ url_for('support') }}">Did this save you time? Buy us a chai</a>{% endif %}</p>{% endif %}
+      {% with place='brief' %}{% include "_sponsor.html" %}{% endwith %}
       {% else %}
       <h2 class="h2">Today’s brief is being written</h2>
       <p class="lede" style="margin-top:12px">The first summaries of the day are on their way. Until then, the top stories are ready to read.</p>

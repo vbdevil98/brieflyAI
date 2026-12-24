@@ -811,9 +811,9 @@ button.door { width: 100%; text-align: left; font: inherit; } .band .doors { mar
 .others .t { display: block; font-weight: 600; color: var(--ink); text-decoration: none; } .others .t::after { content: ""; position: absolute; inset: 0; } .others li:hover .t { text-decoration: underline; }
 .others .by { margin-top: 4px; }
 .next-up { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; margin-top: 32px; padding: 12px 16px 12px 12px; border-radius: 24px; background: var(--solid); color: var(--on-solid); text-decoration: none; transition: scale .3s var(--ease); }
-.next-up[hidden] { display: none; } .next-up:active { scale: .985; } .next-up:not(:has(.next-photo)) { padding-left: 24px; }
+.next-up[hidden] { display: none; } .next-up:active { scale: .985; } .next-up:not(:has(.next-photo)) { grid-template-columns: minmax(0, 1fr) auto; padding-left: 24px; }
 .next-photo { width: 88px; height: 88px; border-radius: 12px; overflow: clip; } .next-photo img { width: 100%; height: 100%; object-fit: cover; }
-.next-words b { display: block; margin-bottom: 4px; font-size: .875rem; line-height: 1.25rem; font-weight: 600; color: inherit; opacity: .8; } .next-words span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; }
+.next-words { min-width: 0; overflow-wrap: anywhere; } .next-words b { display: block; margin-bottom: 4px; font-size: .875rem; line-height: 1.25rem; font-weight: 600; color: inherit; opacity: .8; } .next-words span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; }
 
 /* --- Times for the reminder --- */
 .times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 24px 0 8px; padding: 0; border: 0; }
@@ -852,3 +852,19 @@ button.door { width: 100%; text-align: left; font: inherit; } .band .doors { mar
 .school-more { margin-top: 24px; } .school-more .small { margin-top: 12px; }
 @media (min-width: 760px) { .sheet { padding: 40px; } }
 @media print { .school-acts, .school-more, .page-head .quiet, .sheet li a, .foot, .doors { display: none !important; } .school { max-width: none; } .sheet { border: 0; padding: 0; background: none; } .sheet li { break-inside: avoid; padding-block: 6px; } .sheet section + section { margin-top: 16px; } }
+
+/* --- Sponsors and support --- */
+.sponsor { margin-top: 24px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); } .sponsor span { display: block; font-size: .75rem; line-height: 1rem; color: var(--quiet); } .sponsor p { margin: 2px 0 0; font-size: 1rem; line-height: 1.5rem; color: var(--text); } .sponsor a { font-weight: 700; color: var(--ink); }
+.slide .sponsor { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .24); } .slide .sponsor span, .slide .sponsor p { color: rgb(255 255 255 / .86); } .slide .sponsor a { color: #fff; }
+.sheet > .sponsor { margin-top: 32px; } .hindi-page > .sponsor { margin-top: 0; }
+.places { display: grid; gap: 12px; margin: 16px 0 32px; } .places section { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 24px; background: var(--card); }
+.places h3 { margin: 0; font: inherit; font-weight: 700; color: var(--ink); } .places p { margin: 4px 0 8px; } .places .plain-link { font-size: .875rem; line-height: 1.25rem; }
+.chai { display: grid; gap: 16px; margin-top: 8px; } .chai section { padding: 24px 16px; border: 1px solid var(--line); border-radius: 24px; background: var(--card); } .chai section p { margin-top: 12px; }
+.chai .times { grid-template-columns: repeat(4, 1fr); margin: 16px 0; } .chai .times span { padding: 12px 4px; }
+.chai-code { scroll-margin-block: 96px 112px; width: fit-content; margin: 0 auto; padding: 8px; border-radius: 16px; background: #fff; } .chai-code img { display: block; width: 240px; height: 240px; }
+.chai .upi { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0; padding: 8px 8px 8px 16px; border: 1px solid var(--edge); border-radius: 16px; } .upi code { font: 600 1rem/1.5rem var(--sans); color: var(--ink); overflow-wrap: anywhere; }
+.ask { margin-top: 24px; text-align: center; }
+@media (min-width: 760px) { .chai { grid-template-columns: 1fr 1fr; gap: 24px; } .chai section { padding: 24px; } .chai section:last-child { order: -1; } }
+@media print { .ask { display: none !important; } }
+/* Google may pin an ad to the bottom of the screen: the tab bar moves above it instead of hiding below */
+.tabbar { translate: 0 calc(-1 * var(--pinned, 0px)); }

@@ -35,7 +35,7 @@
 {% if ads_on_page %}<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ adsense_client }}" crossorigin="anonymous"></script>{% endif %}
 {% block head_extra %}{% endblock %}
 </head>
-<body{% block body_attrs %}{% endblock %} data-icons="{{ asset('icons.svg') }}"{% if ga_measurement_id %} data-ga="{{ ga_measurement_id }}"{% endif %}{% if session.user_id %} data-user="yes"{% endif %} data-saved="{{ url_for('profile') if session.user_id else url_for('saved_stories') }}">
+<body{% block body_attrs %}{% endblock %} data-icons="{{ asset('icons.svg') }}"{% if ga_measurement_id %} data-ga="{{ ga_measurement_id }}"{% endif %}{% if session.user_id %} data-user="yes"{% endif %}{% set place = {'index': 'news' if is_main_homepage else '', 'brief': 'brief', 'school_assembly': 'school', 'school_assembly_hindi': 'school', 'hindi_news': 'hindi', 'support': 'support', 'advertise': 'advertise'}.get(request.endpoint) %}{% if place %} data-place="{{ place }}"{% endif %} data-saved="{{ url_for('profile') if session.user_id else url_for('saved_stories') }}">
 {% block shell %}
 <a class="skip" href="#main">Skip to the page</a>
 {% block header %}
@@ -101,6 +101,8 @@
           <li><a href="{{ url_for('landing') }}">How it works</a></li>
           <li><a href="{{ url_for('about') }}">About</a></li>
           <li><a href="{{ url_for('contact') }}">Contact</a></li>
+          {% if can_support %}<li><a href="{{ url_for('support') }}">Support us</a></li>{% endif %}
+          <li><a href="{{ url_for('advertise') }}">Sponsor a page</a></li>
           <li><a href="{{ url_for('privacy') }}">Privacy</a></li>
           <li><a href="{{ url_for('terms') }}">Terms</a></li>
           {% for label, icon, url in social_profiles %}<li><a href="{{ url }}" rel="noopener me" target="_blank">{{ label }}</a></li>{% endfor %}
