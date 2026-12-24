@@ -139,12 +139,12 @@ ADS_ENDPOINTS = {'index', 'article_detail', 'hindi_news', 'day_news'} | ({'landi
 QUIET_ENDPOINTS = {'school_assembly', 'school_assembly_hindi'}
 
 # --- Support from readers and sponsors ---------------------------------------------------
-# Readers pay straight to this UPI ID: no payment company, no fee, nothing stored here. Without it
-# the support page does not exist and nothing links to it.
-UPI_ID = (os.environ.get('UPI_ID') or '').strip()
+# Readers pay straight to this UPI ID: no payment company, no fee, nothing stored here. Set UPI_ID to
+# "off" and the support page and every link to it are gone.
+UPI_ID = (os.environ.get('UPI_ID') or 'vbansal639@okhdfcbank').strip()
 if not re.fullmatch(r'[A-Za-z0-9._\-]{2,100}@[A-Za-z][A-Za-z0-9]{1,40}', UPI_ID):
     UPI_ID = ''
-UPI_NAME = re.sub(r'[^\w .&-]', '', os.environ.get('UPI_NAME') or '').strip()[:40] or 'BrieflyAI'
+UPI_NAME = re.sub(r'[^\w .&-]', '', os.environ.get('UPI_NAME') or '').strip()[:40]  # the name the bank shows, only if it may be on the page
 SUPPORT_AMOUNTS = (50, 100, 250, 500)
 # Who is behind the site, for the About page. Shown only when it is set.
 OWNER_NAME = re.sub(r'[^\w .\'-]', '', os.environ.get('OWNER_NAME') or '').strip()[:60]
@@ -3239,7 +3239,7 @@ def support_qr(rupees):
     import segno
     from urllib.parse import quote
     # The ID stays as it is and spaces become %20: some apps show "+" and refuse "%40".
-    link = f"upi://pay?pa={UPI_ID}&pn={quote(UPI_NAME, safe='')}{f'&am={rupees}' if rupees else ''}&cu=INR&tn={quote('BrieflyAI', safe='')}"
+    link = f"upi://pay?pa={UPI_ID}&pn={quote(UPI_NAME or 'BrieflyAI', safe='')}{f'&am={rupees}' if rupees else ''}&cu=INR&tn={quote('BrieflyAI', safe='')}"
     out = io.BytesIO()
     segno.make(link, error='m', micro=False).save(out, kind='svg', scale=8, border=3, dark='#16140f', light='#ffffff', xmldecl=False, svgclass=None, lineclass=None)
     return Response(out.getvalue(), mimetype='image/svg+xml', headers={'Cache-Control': 'public, max-age=86400'})

@@ -862,7 +862,7 @@ button.door { width: 100%; text-align: left; font: inherit; } .band .doors { mar
 .chai { display: grid; gap: 16px; margin-top: 8px; } .chai section { padding: 24px 16px; border: 1px solid var(--line); border-radius: 24px; background: var(--card); } .chai section p { margin-top: 12px; }
 .chai .times { grid-template-columns: repeat(4, 1fr); margin: 16px 0; } .chai .times span { padding: 12px 4px; }
 .chai-code { scroll-margin-block: 96px 112px; width: fit-content; margin: 0 auto; padding: 8px; border-radius: 16px; background: #fff; } .chai-code img { display: block; width: 240px; height: 240px; }
-.chai .upi { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0; padding: 8px 8px 8px 16px; border: 1px solid var(--edge); border-radius: 16px; } .upi code { font: 600 1rem/1.5rem var(--sans); color: var(--ink); overflow-wrap: anywhere; }
+.chai .upi { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 16px 0; padding: 8px 8px 8px 12px; border: 1px solid var(--edge); border-radius: 16px; } .upi code { font: 600 1rem/1.5rem var(--sans); color: var(--ink); overflow-wrap: anywhere; }
 .ask { margin-top: 24px; text-align: center; }
 @media (min-width: 760px) { .chai { grid-template-columns: 1fr 1fr; gap: 24px; } .chai section { padding: 24px; } .chai section:last-child { order: -1; } }
 @media print { .ask { display: none !important; } }
