@@ -4290,7 +4290,7 @@ def load_archive():
         _archive['added'] = added
         if _utcnow().date().isoformat() <= ARCHIVE_IS_NEWS_UNTIL:
             announce_later(*(f'/article/{s[0]}' for s in stories))
-        for cache in (_PAGE_CACHE, _DAYS_CACHE, _no_summary_saved):  # they may remember the time before
+        for cache in (_no_summary_saved, _DAYS_CACHE, _BRIEF_CACHE, _SCHOOL_CACHE, _PAGE_CACHE):  # they may remember the time before
             cache.discard_where(lambda key: True)
         app.logger.info(f"{added} finished stories added from the file that travels with the site.")
         return added
