@@ -4121,7 +4121,7 @@ def persist_articles(articles):
 # 3,500 dead links. With one, the file only adds what is missing there. Nothing personal is in it.
 ARCHIVE_FILE = os.path.join(app.root_path, 'data', 'stories.json.gz')
 ARCHIVE_IS_NEWS_UNTIL = '2026-12-26'  # these addresses were dead for a few days: tell search engines that they are back
-_archive = {'loading': os.path.exists(ARCHIVE_FILE), 'done': False, 'added': 0}
+_archive = {'loading': os.path.exists(ARCHIVE_FILE), 'started': False, 'done': False, 'added': 0}
 
 
 def load_archive():
@@ -4171,16 +4171,26 @@ def load_archive():
         return 0
 
 
+@app.before_request
 def _load_archive_in_background():
+    """
+    Starts with the first request, not when the file is read: Render reads the file in one process and
+    answers readers in another, and the second one must know when the stories are in.
+    """
+    if _archive['started']:
+        return
+    _archive['started'] = True
+
     def run():
         try:
             with app.app_context():
-                if DATABASE['ready']:  # otherwise the background worker does it when the database is there
+                if DATABASE['ready']:  # otherwise the news worker does it when the database is there
                     load_archive()
                     _archive['done'] = True
                 db.session.remove()
         finally:
             _archive['loading'] = False
+
     if _archive['loading']:
         threading.Thread(target=run, name='archive', daemon=True).start()
 
@@ -5866,7 +5876,6 @@ def health_check():
 # ==============================================================================
 with app.app_context():
     init_db()
-_load_archive_in_background()
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 8080))
