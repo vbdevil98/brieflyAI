@@ -59,6 +59,7 @@
   <div class="doors">
     {% if hindi_on %}<a class="door rise" href="{{ url_for('hindi_news') }}"><span class="door-icon">{{ icon('translate') }}</span><span><b lang="hi">आज की बड़ी ख़बरें, हिंदी में</b><span>The day’s biggest stories in simple Hindi</span></span>{{ icon('arrow-right') }}</a>{% endif %}
     <a class="door rise" href="{{ url_for('school_assembly') }}"><span class="door-icon">{{ icon('student') }}</span><span><b>School assembly news</b><span>Today’s headlines, ready to read out or print</span></span>{{ icon('arrow-right') }}</a>
+    {% if pass_on %}<a class="door rise" href="{{ url_for('newest_month') }}"><span class="door-icon">{{ icon('calendar-dots') }}</span><span><b>The month on one page</b><span>What to remember, for exams and quizzes</span></span>{{ icon('arrow-right') }}</a>{% endif %}
   </div>
   {% if synthesis %}
   <div class="big-picture">

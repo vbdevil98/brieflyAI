@@ -429,6 +429,22 @@
     doc.addEventListener('visibilitychange', countReader); countReader();
   }
 
+  /* --- Copy a code or an ID --- */
+  $$('[data-copy-from]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      navigator.clipboard.writeText(doc.getElementById(b.dataset.copyFrom).textContent.trim()).then(function () { B.say(b.dataset.done); }, function () { B.say('Copying is not allowed in this browser. Hold your finger on it to copy.'); });
+    });
+  });
+  /* --- A school's name on top of the assembly sheet (with the pass). Stays on this device. --- */
+  (function () {
+    var field = $('#school-name'); if (!field) { return; }
+    var head = $('.letterhead'), text = $('#school-text'), wa = $('.school-acts .btn-whatsapp'), plain = text.value;
+    function show() {
+      var name = field.value.trim().replace(/\s+/g, ' '); head.textContent = name; head.hidden = !name;
+      text.value = name ? '*' + name + '*\n' + plain : plain; wa.href = 'https://wa.me/?text=' + encodeURIComponent(text.value); B.store.set('school', name);
+    }
+    field.value = B.store.get('school') || ''; field.addEventListener('input', show); show();
+  })();
   /* --- Buy us a chai: the code follows the amount --- */
   (function () {
     var box = $('#chai'); if (!box) { return; }

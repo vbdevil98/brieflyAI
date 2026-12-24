@@ -7,6 +7,7 @@ import os
 import sys
 import json
 import hashlib
+import hmac
 import time
 import logging
 import urllib.parse
@@ -650,7 +651,7 @@ def rate_limit(limit, per_seconds, scope=None, message=None, methods=None):
 # --- Safe redirects ---------------------------------------------------------
 def is_safe_redirect_url(target):
     """True only for same-host relative/absolute URLs, so ?next= can't send users off-site."""
-    if not target:
+    if not target or '\\' in target or re.search(r'[\x00-\x20\x7f]', target):  # browsers read "/\\" as "//"
         return False
     if target.startswith('//') or target.startswith('\\\\'):
         return False
@@ -749,7 +750,7 @@ def announce_new_pages():
     turn = f"{now.date()} {'afternoon' if now.hour >= 14 else 'morning' if now.hour >= 5 else 'night'}"
     if turn != _notices['daily'] and not turn.endswith('night'):  # the pages that renew themselves every day
         _notices['daily'] = turn
-        announce_later(*(page for page in DAILY_PAGES if HINDI_ON or 'hindi' not in page))
+        announce_later(*(page for page in DAILY_PAGES if HINDI_ON or 'hindi' not in page), *(['/pass'] + [f'/month/{m}' for m in months_on_record()[:2]] if PASS_ON else []))
     with _new_pages_lock:
         paths = list(_new_pages)
         _new_pages.clear()
@@ -1540,7 +1541,7 @@ def page_cache(seconds):
         def wrapper(*args, **kwargs):
             if app.config.get('TESTING') or not _same_page_for_everyone():
                 return view(*args, **kwargs)
-            key, now = (request.host_url, request.full_path), time.time()
+            key, now = (request.host_url, request.full_path, 'pass' if pass_until() else g.get('lock')), time.time()
             saved = _PAGE_CACHE.get(key)
             building = False
             if saved and saved['until'] <= now:
@@ -1571,6 +1572,15 @@ def page_cache(seconds):
             return response.make_conditional(request)
         return wrapper
     return decorator
+
+
+def may_need_pass(view):
+    """Decides before the kept pages are looked at, because a locked story is a different page."""
+    @wraps(view)
+    def wrapper(article_hash_id):
+        g.lock = lock_on(article_hash_id)
+        return view(article_hash_id)
+    return wrapper
 
 
 def forget_page(*paths):
@@ -1981,6 +1991,7 @@ def _comment_thread(where):
 
 
 @app.route('/article/<article_hash_id>')
+@may_need_pass
 @page_cache(120)
 def article_detail(article_hash_id):
     is_community_article = False
@@ -2017,13 +2028,16 @@ def article_detail(article_hash_id):
             g.page_seconds = 15  # show the story now, and its comments when the database is back
 
     others, next_up, hindi, past_day = [], [], None, None
-    g.own_words = not is_community_article and bool(article_data.get('groq_summary'))
+    if g.get('lock'):  # what the pass opens is not in the page at all, not even hidden
+        article_data.update(groq_summary=article_data.get('key_fact') or None, rest='')
+        takeaways = []
+    g.own_words = not is_community_article and not g.get('lock') and bool(article_data.get('groq_summary'))
     if not is_community_article:
         at = _parse_iso(article_data.get('publishedAt'))
         day = at.astimezone(INDIAN_TIMEZONE).date().isoformat() if at else ''
         past_day = day if day in days_with_stories() else None
         others, next_up = decorate_articles(told_by_others(article_data)), read_next(article_data)
-        hindi = hindi_of([article_hash_id]).get(article_hash_id) if HINDI_ON else None
+        hindi = hindi_of([article_hash_id]).get(article_hash_id) if HINDI_ON and not g.get('lock') else None
     return render_template("story.html",
                            article=article_data,
                            others=others, next_up=next_up, hindi=hindi, past_day=past_day, in_hindi=bool(hindi) and request.args.get('hl') == 'hi',
@@ -2045,17 +2059,23 @@ def story_seen(article_hash_id):
     page loads on the server counted every crawler too, which made "Most read" a list of what
     robots read and wrote to the database on every visit.
     """
-    if is_crawler() or not (find_article(article_hash_id) or db.session.query(CommunityArticle.id)
+    article = find_article(article_hash_id)
+    if is_crawler() or not (article or db.session.query(CommunityArticle.id)
                             .filter_by(article_hash_id=article_hash_id).first()):
         return '', 204
     _record_article_view(article_hash_id)
     READERS.add('story')
-    return '', 204
+    answer = make_response('', 204)
+    left = meter_story(article, answer)
+    if left is not None and left <= 2:  # said before it happens, not only when it has happened
+        answer.status_code, answer.mimetype = 200, 'application/json'
+        answer.set_data(json.dumps({'left': left, 'older': is_older(article)}))
+    return answer
 
 
 # How many people read each part of the site, day by day: a plain number for every place, nothing
 # about the reader. Sponsors ask for it, and it shows what is worth building.
-READ_PLACES = {'news': 'News', 'story': 'Stories', 'brief': 'Brief', 'school': 'School assembly', 'hindi': 'Hindi', 'support': 'Support', 'advertise': 'Sponsoring'}
+READ_PLACES = {'news': 'News', 'story': 'Stories', 'brief': 'Brief', 'school': 'School assembly', 'hindi': 'Hindi', 'month': 'The month', 'pass': 'The pass', 'support': 'Support', 'advertise': 'Sponsoring'}
 
 
 class _Readers:
@@ -2124,6 +2144,8 @@ def get_article_content_json(article_hash_id):
     article = find_article(article_hash_id)
     if not article or not article.get('url'):
         return jsonify({"status": "unavailable", "groq_analysis": None, "error": "Story not found."}), 404
+    if lock_on(article_hash_id):
+        return jsonify({"status": "unavailable", "groq_analysis": None, "error": "This story opens with the pass."}), 402
     found = cached_analysis(article_hash_id)
     if found:
         return jsonify({"status": "ready", "groq_analysis": _with_key_fact(found), "error": None})
@@ -2586,8 +2608,8 @@ def privacy():
 # ==============================================================================
 # --- Terms of service ---
 # ==============================================================================
-TERMS_UPDATED = "24 December 2026"
-PRIVACY_UPDATED = "24 December 2026"
+TERMS_UPDATED = "25 December 2026"
+PRIVACY_UPDATED = "25 December 2026"
 CONTACT_EMAIL = os.environ.get('CONTACT_EMAIL', 'vbansal639@gmail.com')
 
 
@@ -2804,7 +2826,10 @@ def _landing_faqs(sources_sentence):
                  if sources_sentence else "From the public news feeds of major Indian newsrooms. ")
     return [
         {"q": "Is BrieflyAI free?",
-         "a": "Yes. Every story and every summary is free to read, and you don’t need an account or a card."},
+         "a": (f"The news of the day is, without an account: every headline, the brief, the school assembly page and {FREE_A_DAY} full stories a day "
+               f"from the last {FREE_DAYS_BACK} days. The pass costs ₹{PASS_PRICE} for {PASS_DAYS} days. It opens the older stories and the month on one "
+               "page, lifts the limit and removes the ads." if PASS_ON else
+               "Yes. Every story and every summary is free to read, and you don’t need an account or a card.")},
         {"q": "Who writes the summaries?",
          "a": "A large language model writes them from the text of each article. It is told to stay neutral, open with "
               "the most important fact, keep the summary under 60 words and list three or four takeaways."},
@@ -3093,6 +3118,10 @@ def sitemap():
     if HINDI_ON and GROQ_KEYS:
         add(url_for('hindi_news', _external=True), 'hourly', '0.9')
         add(url_for('school_assembly_hindi', _external=True), 'daily', '0.8', _utcnow())
+    if PASS_ON:
+        add(url_for('reading_pass', _external=True), 'weekly', '0.7')
+        for month in months_on_record():
+            add(url_for('month_review', month=month, _external=True), 'daily', '0.8')
     for endpoint in ('about', 'contact', 'advertise', 'privacy', 'terms'):
         add(url_for(endpoint, _external=True), 'monthly', '0.4')
     for category in app.config['CATEGORIES']:
@@ -3185,7 +3214,7 @@ def favicon_ico():
 
 @app.context_processor
 def inject_ads():
-    on_page = bool(ADSENSE_CLIENT_ID) and request.endpoint in ADS_ENDPOINTS and (g.get('own_words', False) or request.endpoint == 'landing')
+    on_page = bool(ADSENSE_CLIENT_ID) and not pass_until() and request.endpoint in ADS_ENDPOINTS and (g.get('own_words', False) or request.endpoint == 'landing')
     return {'adsense_client': ADSENSE_CLIENT_ID, 'ads_on_page': on_page, 'ad_slots': ADSENSE_SLOTS if on_page else {},
             'ga_measurement_id': '' if request.endpoint in QUIET_ENDPOINTS else GA_MEASUREMENT_ID,
             'can_support': bool(UPI_ID), 'sponsor_of': sponsor_of, 'owner_name': OWNER_NAME}
@@ -3236,14 +3265,360 @@ def support_qr(rupees):
     """The code any UPI app can scan. Nothing passes through this site."""
     if not UPI_ID or not (rupees == 0 or 10 <= rupees <= 5000):
         abort(404)
+    return _upi_code(rupees, 'BrieflyAI')
+
+
+def _upi_code(rupees, note):
     import io
     import segno
     from urllib.parse import quote
     # The ID stays as it is and spaces become %20: some apps show "+" and refuse "%40".
-    link = f"upi://pay?pa={UPI_ID}&pn={quote(UPI_NAME or 'BrieflyAI', safe='')}{f'&am={rupees}' if rupees else ''}&cu=INR&tn={quote('BrieflyAI', safe='')}"
+    link = f"upi://pay?pa={UPI_ID}&pn={quote(UPI_NAME or 'BrieflyAI', safe='')}{f'&am={rupees}' if rupees else ''}&cu=INR&tn={quote(note, safe='')}"
     out = io.BytesIO()
     segno.make(link, error='m', micro=False).save(out, kind='svg', scale=8, border=3, dark='#16140f', light='#ffffff', xmldecl=False, svgclass=None, lineclass=None)
     return Response(out.getvalue(), mimetype='image/svg+xml', headers={'Cache-Control': 'public, max-age=86400'})
+
+
+# --- The pass: ₹50 for 30 days ---------------------------------------------------------------------
+# Free for everybody: every headline, the brief, the school page, ten full stories a day from the last
+# seven days and three older ones a month. The pass opens the rest. There are no accounts and no payment
+# company, so the pass proves itself: the UPI number of a payment carries its date, and the site signs
+# that date. Nothing is stored that a restart could lose, and one payment always gives the same pass.
+# What this cannot do is look into the bank account; the log lists every pass, to compare with it.
+PASS_PRICE = int(os.environ.get('PASS_PRICE', '50'))
+PASS_DAYS = int(os.environ.get('PASS_DAYS', '30'))
+FREE_A_DAY = int(os.environ.get('FREE_A_DAY', '10'))
+FREE_DAYS_BACK = int(os.environ.get('FREE_DAYS_BACK', '7'))
+FREE_OLDER = int(os.environ.get('FREE_OLDER', '3'))  # older stories a month
+PASS_ON = bool(UPI_ID) and os.environ.get('PASS', 'on').strip().lower() not in ('0', 'false', 'no', 'off')
+PASS_DEVICES = 6  # how often one payment number may be typed
+_PASS_LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'  # no I, L, O or U: nobody mistypes them
+_PASS_ZERO = datetime(2026, 1, 1).date()
+
+
+def _today():
+    return datetime.now(INDIAN_TIMEZONE).date()
+
+
+def in_words(day, year=True):
+    return f"{day.day} {day.strftime('%B %Y' if year else '%B')}"
+
+
+def _pass_seal(body):
+    return hmac.new(app.secret_key.encode(), b'brieflyai-pass:' + body, hashlib.sha256).digest()[:6]
+
+
+def make_pass(until, mark):
+    """The code of a pass: its last day and two bytes that tell payments apart, sealed. 16 letters and digits."""
+    body = (until - _PASS_ZERO).days.to_bytes(2, 'big') + mark
+    number = int.from_bytes(body + _pass_seal(body), 'big')
+    letters = ''.join(_PASS_LETTERS[(number >> 5 * i) & 31] for i in range(15, -1, -1))
+    return '-'.join(letters[i:i + 4] for i in range(0, 16, 4))
+
+
+def read_pass(code):
+    """(last day, mark) of a code this site has made, or None."""
+    letters = re.sub(r'[^0-9A-Z]', '', (code or '')[:60].upper()).translate(str.maketrans('OIL', '011'))
+    if len(letters) != 16 or any(c not in _PASS_LETTERS for c in letters):
+        return None
+    number = 0
+    for c in letters:
+        number = number * 32 + _PASS_LETTERS.index(c)
+    raw = number.to_bytes(10, 'big')
+    if not hmac.compare_digest(raw[4:], _pass_seal(raw[:4])):
+        return None
+    return _PASS_ZERO + timedelta(days=int.from_bytes(raw[:2], 'big')), raw[2:4]
+
+
+def pass_until():
+    """The last day of this visitor's pass, or None."""
+    if 'pass_until' not in g:
+        found = read_pass(request.cookies.get('pass')) if PASS_ON and request.cookies.get('pass') else None
+        g.pass_until = found[0] if found and found[0] >= _today() else None
+    return g.pass_until
+
+
+def paid_on(number):
+    """The day in a UPI number: the last digit of the year, the day of the year, then eight more digits."""
+    today = _today()
+    year, day = next(y for y in range(today.year + 1, today.year - 9, -1) if y % 10 == int(number[0])), int(number[1:4])
+    if not 1 <= day <= 366 or len(set(number[4:])) < 3 or number[4:] in '0123456789012345678909876543210987654321':
+        return None
+    return datetime(year, 1, 1).date() + timedelta(days=day - 1)
+
+
+def _count_pass(number, paid, until):
+    """How often this payment number has opened a pass, as far as this server remembers."""
+    try:
+        kept, mark = _meta_get('passes') or {}, hashlib.sha256((app.secret_key + number).encode()).hexdigest()[:16]
+        uses = kept.get(mark, {}).get('uses', 0) + 1
+        kept[mark] = {'paid': paid.isoformat(), 'ends': number[-4:], 'until': until.isoformat(), 'uses': uses, 'at': _utcnow().isoformat()}
+        _meta_set('passes', dict(sorted(kept.items(), key=lambda pair: pair[1]['at'])[-500:]))
+        return uses
+    except Exception as e:
+        db.session.rollback()
+        app.logger.warning(f"The pass could not be counted: {e}")
+        return 1
+
+
+def open_pass(typed):
+    """(code, None) for a payment number or a pass code, or (None, what is wrong with it)."""
+    today, found = _today(), read_pass(typed)
+    if found:
+        if found[0] < today:
+            return None, f'This pass ended on {in_words(found[0])}. A new payment of ₹{PASS_PRICE} opens the next {PASS_DAYS} days.'
+        return make_pass(*found), None
+    number = re.sub(r'\D', '', typed)
+    if re.search(r'[A-Za-z]', typed):
+        return None, 'That is your app’s own number. Look for the one with 12 digits and no letters: UPI transaction ID, UPI Ref No. or UTR.'
+    if len(number) != 12:
+        return None, f'A UPI number has 12 digits. {f"This one has {len(number)}." if number else "Please type it here."}'
+    paid = paid_on(number)
+    if not paid or paid > today + timedelta(days=1):
+        return None, 'This does not look like a UPI number. Please check the digits once more.'
+    until = paid + timedelta(days=PASS_DAYS)
+    if until < today:
+        return None, f'That payment is from {in_words(paid)}, so its {PASS_DAYS} days are over. A new payment of ₹{PASS_PRICE} opens the next {PASS_DAYS} days.'
+    mark = hmac.new(app.secret_key.encode(), b'brieflyai-paid:' + number.encode(), hashlib.sha256).digest()[:2]
+    running = read_pass(request.cookies.get('pass'))
+    if running and running[0] >= today and running[1] != mark:  # paid again early: the days are added
+        until = min(max(until, running[0] + timedelta(days=PASS_DAYS)), today + timedelta(days=2 * PASS_DAYS))
+    uses = _count_pass(number, paid, until)
+    app.logger.info(f"Pass {'refused' if uses > PASS_DEVICES else 'opened'}: payment of {in_words(paid, False)} with the number ending {number[-4:]}, until {in_words(until)}, use {uses}.")
+    if uses > PASS_DEVICES:
+        return None, f'This number has already been used on {PASS_DEVICES} devices. If it is yours, write to {CONTACT_EMAIL} and we sort it out.'
+    return make_pass(until, mark), None
+
+
+_FACTS_CACHE = BoundedCache(max_entries=1, ttl_seconds=3600)
+
+
+def archive_facts():
+    """How many finished stories there are and since when, for the page that sells them."""
+    facts = _FACTS_CACHE.get('facts')
+    if facts is None:
+        days = days_with_stories()
+        try:
+            count = db.session.query(func.count(ArticleAnalysis.id)).filter(ArticleAnalysis.groq_summary.isnot(None)).scalar() or 0
+        except Exception:
+            db.session.rollback()
+            count = 0
+        facts = {'since': in_words(datetime.strptime(days[-1], '%Y-%m-%d').date()) if days else None, 'story_count': f'{count // 100 * 100:,}' if count >= 500 else None}
+        if not _archive['loading']:
+            _FACTS_CACHE.set('facts', facts)
+    return facts
+
+
+@app.route('/pass', methods=['GET', 'POST'])
+@rate_limit(12, 600, scope='pass', message='That was a lot of tries. Please wait ten minutes, or write to us.')
+def reading_pass():
+    if not PASS_ON:
+        abort(404)
+    onward = request.values.get('next', '')
+    onward = onward if onward.startswith('/') and is_safe_redirect_url(onward) and not onward.startswith('/pass') else ''
+    typed, wrong = request.form.get('number', '').strip()[:60], None
+    if request.method == 'POST':
+        code, wrong = open_pass(typed)
+        if code:
+            answer = redirect(url_for('reading_pass', next=onward or None, _anchor='yours'))
+            answer.set_cookie('pass', code, max_age=((read_pass(code)[0] - _today()).days + 1) * 86400, secure=IS_PRODUCTION, httponly=True, samesite='Lax')
+            return answer
+    code = make_pass(*read_pass(request.cookies.get('pass'))) if pass_until() else None
+    page = render_template('pass.html', upi_id=UPI_ID, code=code, until=pass_until() and pass_until().isoformat(), typed=typed, wrong=wrong, onward=onward,
+                           month=months_on_record()[0], **archive_facts())
+    return page, 422 if wrong else 200
+
+
+@app.route('/pass/code.svg')
+def pass_qr():
+    if not PASS_ON:
+        abort(404)
+    return _upi_code(PASS_PRICE, 'BrieflyAI Pass')
+
+
+# --- What is free, counted in a cookie on the reader's own device ------------------------------------
+def free_from():
+    return _today() - timedelta(days=FREE_DAYS_BACK)
+
+
+def _story_day(article):
+    at = _parse_iso(article.get('publishedAt')) if isinstance(article, dict) else None
+    return at.astimezone(INDIAN_TIMEZONE).date() if at else None
+
+
+def is_older(article):
+    day = _story_day(article)
+    return bool(day and day < free_from())
+
+
+def read_meter():
+    """(stories read today, older stories read this month): the first letters of their ids."""
+    lists = []
+    for part, stamp in zip((request.cookies.get('read', '')[:900] + '~').split('~'), (f'{_today():%Y%m%d}', f'{_today():%Y%m}')):
+        bits = part.split('.')
+        lists.append([b for b in bits[1:] if re.fullmatch('[0-9a-f]{8}', b)] if bits[0] == stamp else [])
+    return lists
+
+
+def lock_on(article_hash_id):
+    """'older' or 'today' when this visitor has used up what is free, else None. Nobody without the cookie is ever locked out."""
+    if not PASS_ON or not request.cookies.get('read') or pass_until() or session.get('is_admin'):
+        return None
+    (today, older), mark = read_meter(), article_hash_id[:8]
+    if (len(today) < FREE_A_DAY and len(older) < FREE_OLDER) or mark in today or mark in older:
+        return None
+    article = find_article(article_hash_id)
+    if not article:
+        return None
+    if is_older(article):  # without our summary there is nothing the pass could open
+        return 'older' if len(older) >= FREE_OLDER and attach_summaries([dict(article)])[0].get('groq_summary') else None
+    return 'today' if len(today) >= FREE_A_DAY else None
+
+
+def meter_story(article, response):
+    """One more story read. Returns how many of its kind are still free, or None when nothing is counted."""
+    if not PASS_ON or pass_until() or not isinstance(article, dict):
+        return None
+    (today, older), mark, is_old = read_meter(), article['id'][:8], is_older(article)
+    kind, most = (older, FREE_OLDER) if is_old else (today, FREE_A_DAY)
+    if mark not in today and mark not in older:
+        kind.append(mark)
+    response.set_cookie('read', '~'.join('.'.join([stamp] + marks) for stamp, marks in ((f'{_today():%Y%m%d}', today[:FREE_A_DAY + 2]), (f'{_today():%Y%m}', older[:FREE_OLDER + 2]))),
+                        max_age=40 * 86400, secure=IS_PRODUCTION, httponly=True, samesite='Lax')
+    return max(0, most - len(kind))
+
+
+@app.after_request
+def say_locked(response):
+    if g.get('lock') and response.status_code == 200:
+        response.headers['X-Locked'] = g.lock  # the copy a reader has saved is better than this page
+    return response
+
+
+@app.context_processor
+def inject_pass():
+    return {'pass_on': PASS_ON, 'has_pass': bool(PASS_ON and pass_until()), 'pass_price': PASS_PRICE, 'pass_days': PASS_DAYS, 'free_a_day': FREE_A_DAY,
+            'free_days_back': FREE_DAYS_BACK, 'free_older': FREE_OLDER, 'free_from': free_from(), 'lock': g.get('lock'), 'month_page': lambda month: month in months_on_record()}
+
+
+@app.template_filter('is_older')
+def is_older_filter(value):
+    at = _parse_iso(value) if isinstance(value, str) else value
+    return bool(at and hasattr(at, 'astimezone') and at.astimezone(INDIAN_TIMEZONE).date() < free_from())
+
+
+# --- The month on one page ----------------------------------------------------------------------------
+# What a student or a quizmaster should remember, one sentence each. The first months were chosen and
+# written by hand (data/months.json); later days are chosen by the AI from the finished summaries.
+MONTH_SUBJECTS = (('india', 'India', 'map-pin'), ('world', 'World', 'globe-hemisphere-east'), ('economy', 'Economy and business', 'chart-line-up'),
+                  ('science', 'Science and environment', 'cpu'), ('people', 'People', 'user'), ('sport', 'Sport', 'cricket'))
+MONTH_SAMPLE = 2  # sentences of each subject that everybody can read
+with open(os.path.join(app.root_path, 'data', 'months.json'), encoding='utf-8') as _f:
+    _MONTHS = json.load(_f)
+_MONTH_CACHE = BoundedCache(max_entries=8, ttl_seconds=600)
+MONTH_PROMPT = (
+    "You choose the entries for a one page review of the month, for students in India who prepare for exams such as UPSC, SSC and banking, and for "
+    "school quizzes. You get the news of one day as numbered sentences. Choose at most 5 that will still matter in a year: laws and Supreme Court "
+    "rulings, decisions of the Union government, treaties and summits, official economic figures, appointments, awards, science and space, records, "
+    "finals in sport, very large disasters, the death of somebody known to everyone. Leave out crime, party quarrels, statements, praise, opinions, "
+    "forecasts, local matters, advertising by companies, gossip, films, lifestyle, foreign court cases between private people, and any sentence that is "
+    "unclear on its own or tells the same event as another. On a quiet day choose fewer, or none. Reply with JSON only: "
+    '{"items": [{"n": 12, "subject": "india"}]}. subject is one of: india, world, economy, science, people (appointments, awards, deaths), sport.')
+MONTH_DAILY_BUDGET = 4  # requests; one holds a whole day
+_month_retry = BoundedCache(max_entries=60, ttl_seconds=3600)
+
+
+def _month_picks():
+    try:
+        return _meta_get('month_picks') or {}
+    except Exception:
+        db.session.rollback()
+        return {}
+
+
+def choose_for_month():
+    """One finished day at a time: which of its stories belong in the month's review."""
+    if not PASS_ON or not GROQ_KEYS or budget_used('month') >= MONTH_DAILY_BUDGET:
+        return None
+    picks, day, last = _month_picks(), datetime.strptime(_MONTHS['upto'], '%Y-%m-%d').date() + timedelta(days=1), _today() - timedelta(days=1)
+    day = max(day, last - timedelta(days=45))
+    while day <= last and (day.isoformat() in picks or _month_retry.get(day.isoformat())):
+        day += timedelta(days=1)
+    if day > last:
+        return None
+    _month_retry.set(day.isoformat(), True)
+    items = [(a['id'], split_key_fact(a['groq_summary'])[0]) for a in attach_summaries(finished_on(day)) if a.get('groq_summary')]
+    items = [(i, fact) for i, fact in items if 45 <= len(fact) <= 240 and not re.match(r'(?:He|She|They|It|This|These|His|Her)\b', fact)][:70]
+    if len(items) < 8:
+        return None  # not finished yet, or a day we missed
+    data = call_groq_json(MONTH_PROMPT, json.dumps([{'n': n, 'text': fact} for n, (_, fact) in enumerate(items, 1)], ensure_ascii=False),
+                          background=True, only=HINDI_MODELS, answer_tokens=900)
+    budget_take('month', MONTH_DAILY_BUDGET)
+    chosen, told = [], []
+    for item in (data.get('items') if isinstance(data, dict) else None) or []:
+        n = item.get('n') if isinstance(item, dict) else None
+        if isinstance(n, int) and 1 <= n <= len(items) and item.get('subject') in [s for s, _, _ in MONTH_SUBJECTS] and len(chosen) < 5:
+            words = _title_words(items[n - 1][1])
+            if not any(len(words & t) >= 4 for t in told):
+                chosen.append([items[n - 1][0], item['subject']])
+                told.append(words)
+    picks[day.isoformat()] = chosen
+    _meta_set('month_picks', {d: picks[d] for d in sorted(picks)[-120:]})
+    _MONTH_CACHE.clear()
+    app.logger.info(f"The month's review: {len(chosen)} of {len(items)} stories chosen for {day.isoformat()}.")
+    return chosen
+
+
+def months_on_record():
+    """Months with a review, newest first."""
+    months = _MONTH_CACHE.get('months')
+    if months is None:
+        days = [s[1] for s in _MONTHS['stories']] + [d for d, chosen in _month_picks().items() if chosen]
+        months = sorted({d[:7] for d in days}, reverse=True)
+        _MONTH_CACHE.set('months', months)
+    return months
+
+
+def month_entries(month):
+    """{subject: [{day, text, source, id}]} in the order it happened."""
+    saved = _MONTH_CACHE.get(month)
+    if saved is not None:
+        return saved
+    entries = {slug: [] for slug, _, _ in MONTH_SUBJECTS}
+    for story_id, day, source, subject, text in _MONTHS['stories']:
+        if day[:7] == month:
+            entries[subject].append({'id': story_id, 'day': day, 'source': source, 'text': text})
+    later = {i: (day, subject) for day, chosen in _month_picks().items() if day[:7] == month and day > _MONTHS['upto'] for i, subject in chosen}
+    for art in attach_summaries([a for a in map(find_article, later) if a]):
+        if art.get('groq_summary') and not summary_is_broken(art['groq_summary']):
+            day, subject = later[art['id']]
+            entries[subject].append({'id': art['id'], 'day': day, 'source': art['source']['name'], 'text': split_key_fact(art['groq_summary'])[0]})
+    for listed in entries.values():
+        listed.sort(key=lambda e: e['day'])
+    _MONTH_CACHE.set(month, entries)
+    return entries
+
+
+@app.route('/month')
+def newest_month():
+    return redirect(url_for('month_review', month=months_on_record()[0]))
+
+
+@app.route('/month/<month>')
+@page_cache(600)
+def month_review(month):
+    """A month in one sentence per event. Everybody sees two for each subject, the pass opens the rest."""
+    known = months_on_record()
+    if not PASS_ON or month not in known:
+        abort(404)
+    whole = bool(pass_until())
+    sections = [{'slug': slug, 'label': label, 'icon': icon_name, 'all': listed, 'shown': listed if whole else listed[:MONTH_SAMPLE]}
+                for slug, label, icon_name in MONTH_SUBJECTS for listed in [month_entries(month)[slug]] if listed]
+    first = datetime.strptime(month, '%Y-%m').date()
+    at = known.index(month)
+    count = sum(len(s['all']) for s in sections)
+    return render_template('month.html', sections=sections, count=count, shown=sum(len(s['shown']) for s in sections), name=first.strftime('%B %Y'), short=first.strftime('%B'),
+                           running=month == f'{_today():%Y-%m}', month=month, whole=whole, older=known[at + 1] if at + 1 < len(known) else None, newer=known[at - 1] if at else None)
 
 
 @app.route('/ads.txt')
@@ -3266,6 +3641,7 @@ def admin_storage():
         abort(403)
     TRAFFIC.flush()
     return render_template("admin_health.html", report=database_storage_report(), traffic=TRAFFIC.report(), readers=READERS.report(), read_places=READ_PLACES,
+                           passes=sorted((_meta_get('passes') or {}).values(), key=lambda p: p['at'], reverse=True)[:100] if PASS_ON else [],
                            checks=setup_checks(), feeds=feed_report(), summaries_today=_summaries_today(),
                            groq_per_day=GROQ_LIMITS['rpd'])
 
@@ -3594,9 +3970,9 @@ def service_worker():
     """
     keep = [url_for('offline_page'), url_for('saved_stories')] + [asset_url(f) for f in ('app.css', 'app.js', 'story.js', 'saved.js', 'icons.svg', 'fonts/manrope.woff2', 'fonts/instrument-serif.woff2')]
     sw = """
-const FILES = 'brieflyai-files-v8', PAGES = 'brieflyai-pages-v8', SAVED = 'brieflyai-saved', OFFLINE = '/offline', MAX_PAGES = 40;
+const FILES = 'brieflyai-files-v9', PAGES = 'brieflyai-pages-v9', SAVED = 'brieflyai-saved', OFFLINE = '/offline', MAX_PAGES = 40;
 const KEEP = %s;
-const PERSONAL = /^\\/(admin|account|login|register|profile|share-your-experience|auth)/;
+const PERSONAL = /^\\/(admin|account|login|register|profile|share-your-experience|auth|pass)/;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(FILES).then((c) => c.addAll(KEEP)).then(() => self.skipWaiting()));
@@ -3614,7 +3990,10 @@ async function keepPage(request, response) {
 }
 async function openPage(event, request, url) {
   const personal = PERSONAL.test(url.pathname);
-  const fresh = fetch(request).then((response) => {
+  const fresh = fetch(request).then(async (response) => {
+    if (response.headers.get('X-Locked')) { /* a story this reader saved while it was free stays open */
+      return (await (await caches.open(SAVED)).match(request)) || response;
+    }
     if (response.ok && response.type === 'basic' && !personal) { event.waitUntil(keepPage(request, response.clone())); }
     return response;
   });
@@ -4252,7 +4631,7 @@ def persist_articles(articles):
 # would be gone after every restart, and search engines, which keep asking for them, would find
 # 3,500 dead links. With one, the file only adds what is missing there. Nothing personal is in it.
 ARCHIVE_FILE = os.path.join(app.root_path, 'data', 'stories.json.gz')
-ARCHIVE_IS_NEWS_UNTIL = '2026-12-26'  # these addresses were dead for a few days: tell search engines that they are back
+ARCHIVE_IS_NEWS_UNTIL = '2026-12-24'  # search engines have been told about the restored stories
 _archive = {'loading': os.path.exists(ARCHIVE_FILE), 'started': False, 'done': False, 'added': 0}
 
 
@@ -5435,6 +5814,10 @@ def _worker_loop():
                     summarize_backlog(max_items=int(os.environ.get('PREGEN_PER_TICK', '1')))
                     if not database_is_away():
                         translate_backlog()
+                        try:
+                            choose_for_month()
+                        except AINoCapacity:
+                            pass  # the free AI is busy: tomorrow is early enough
                 TRAFFIC.flush(min_gap=60)
                 READERS.flush(min_gap=60)
                 announce_new_pages()

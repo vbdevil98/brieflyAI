@@ -5,7 +5,7 @@
 <div class="doc one">
   <article class="doc-text">
     <h1 class="h1">About BrieflyAI</h1>
-    <p class="lede" style="margin-top:16px">BrieflyAI reads India’s news and gives you every big story in under a minute. It is made in India, free to read, and it always shows you where a story came from.</p>
+    <p class="lede" style="margin-top:16px">BrieflyAI reads India’s news and gives you every big story in under a minute. It is made in India, the news of the day is free to read, and it always shows you where a story came from.</p>
 
     {% if owner_name %}<p>BrieflyAI is made and published by {{ owner_name }}.</p>{% endif %}
 
@@ -30,7 +30,8 @@
     <p>Readers with an account can post stories of their own. Those are marked as written by a reader, and anyone signed in can report one that breaks the <a href="{{ url_for('terms') }}#rules">rules</a>.</p>
 
 {% endif %}
-    <h2>How it stays free</h2>
+    <h2>How it pays its bills</h2>
+    {% if pass_on %}<p>The news of the day is free: every headline, the brief, the school page and {{ free_a_day }} full stories a day. <a href="{{ url_for('reading_pass') }}">The pass</a>, ₹{{ pass_price }} for {{ pass_days }} days, opens the older stories and the month on one page, lifts the limit and removes the ads.</p>{% endif %}
     <p>{% if adsense_client %}BrieflyAI may show ads from Google beside its summaries, and they are always labelled. {% endif %}A page can have a <a href="{{ url_for('advertise') }}">sponsor</a>, whose line always says so.{% if can_support %} Readers can <a href="{{ url_for('support') }}">buy us a chai</a>.{% endif %} None of them decides what you read. The school page has no ads from Google and no tracker. Your name, email address and reading are not for sale. The <a href="{{ url_for('privacy') }}">privacy policy</a> says exactly what is kept and why.</p>
   </article>
 </div>

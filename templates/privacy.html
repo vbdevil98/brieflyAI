@@ -12,7 +12,7 @@
 
     <h2 id="short">The short version</h2>
     <ul>
-      <li>You can read everything without telling us who you are.</li>
+      <li>You can read BrieflyAI without telling us who you are, with or without a pass.</li>
       <li>An account holds only what you type into it, and you can download or delete it yourself at any time.</li>
       <li>We do not sell your personal information.</li>
       {% if adsense_client or ga_measurement_id %}<li>Google {% if adsense_client and ga_measurement_id %}may show ads and counts visits{% elif adsense_client %}may show ads{% else %}counts visits{% endif %} here, and uses its own cookies for that.</li>{% endif %}
@@ -49,9 +49,13 @@
     <p>The school assembly page loads neither of them, because children read it.</p>
     {% endif %}
     <p>A sponsored line is a plain link. The sponsor learns nothing about you unless you open it.{% if can_support %} If you <a href="{{ url_for('support') }}">support us</a>, the payment goes from your UPI app to our bank account. We see what the bank shows us: your name, the amount and your note. This site stores nothing about it.{% endif %}</p>
+{% if pass_on %}
+    <h2 id="pass">When you buy a pass</h2>
+    <p>You pay from your UPI app to our bank account, and we see what the bank shows us: your name, the amount and your note. The number of the payment, which you type on the pass page, opens the pass. We keep its last four digits, its date and a scrambled form of it, to notice when one payment is used on many devices. We do not ask for your name, email address or phone number.</p>
+{% endif %}
 
     <h2 id="device">On your device</h2>
-    <p>BrieflyAI itself sets two cookies: one keeps you signed in, one remembers whether you chose the light or the dark theme. Your browser also keeps the stories you save without an account, your text size, your language, unfinished posts, the last few stories you opened and pages for reading offline. Those stay on your device and are never sent to us.</p>
+    <p>BrieflyAI itself sets a few cookies: one keeps you signed in, one remembers whether you chose the light or the dark theme.{% if pass_on %} One holds short marks of the stories you opened today and of the older ones you opened this month, so that the site knows when the free ones are used up; we read it when you open a story and do not store it. One holds your pass, if you have one.{% endif %} Your browser also keeps the stories you save without an account, your text size, your language, unfinished posts, the last few stories you opened and pages for reading offline. Those stay on your device and are never sent to us.</p>
 
     <h2 id="choices">Your choices</h2>
     <ul>

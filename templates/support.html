@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Support BrieflyAI With a Chai | BrieflyAI{% endblock %}
-{% block meta_description %}BrieflyAI is free for everybody. If it saves you time, buy us a chai: from ₹50, with any UPI app, straight to us and without a fee.{% endblock %}
+{% block meta_description %}If BrieflyAI saves you time, buy us a chai: from ₹50, with any UPI app, straight to us and without a fee.{% endblock %}
 {% block content %}
 <div class="school">
   <div class="page-head">
     <h1 class="h2">Buy us a chai</h1>
-    <p class="lede" style="margin-top:12px">BrieflyAI is free for everybody and stays free. If it saves you time, you can help pay for the server, the AI and the web address.</p>
+    <p class="lede" style="margin-top:12px">If BrieflyAI saves you time, you can help pay for the server, the AI and the web address.{% if pass_on %} Every chai of ₹{{ pass_price }} or more comes with <a href="{{ url_for('reading_pass') }}">a pass for {{ pass_days }} days</a>: open it with the number of your payment.{% endif %}</p>
   </div>
   <div class="chai" id="chai">
     <section aria-labelledby="chai-id">
@@ -23,6 +23,6 @@
       <p class="quiet small">Scan it with your UPI app. Reading on that same phone? Take a screenshot and choose it in the app’s scanner.</p>
     </section>
   </div>
-  <p class="quiet small" style="padding:24px 0 64px">This is a thank you and nothing more: it unlocks nothing, it is not a charitable donation and there is no tax receipt. The money goes from your bank to ours; this site sees neither. Paid by mistake? Write to <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> with the UPI reference.</p>
+  <p class="quiet small" style="padding:24px 0 64px">This is a thank you, not a charitable donation, and there is no tax receipt. The money goes from your bank to ours; this site sees neither. Paid by mistake? Write to <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> with the UPI reference.</p>
 </div>
 {% endblock %}

@@ -30,6 +30,9 @@
   {% endif %}
 
   "publisher": { "@type": "Organization", "name": "BrieflyAI", "url": {{ url_for('landing', _external=True)|tojson }}, "logo": { "@type": "ImageObject", "url": {{ url_for('static', filename='favicon-512.png', _external=True)|tojson }} } },
+  {% if pass_on and not is_community_article and published and published|is_older %}"isAccessibleForFree": false,
+  "hasPart": { "@type": "WebPageElement", "isAccessibleForFree": false, "cssSelector": ".for-pass" },{% endif %}
+
   "mainEntityOfPage": { "@type": "WebPage", "@id": {{ request.base_url|tojson }} }
 }
 </script>
@@ -67,9 +70,18 @@
 {% set key = article.article_hash_id if comm else article.id %}
 {% set address = url_for('article_detail', article_hash_id=key, _external=True) %}
 {% set topic = topic_labels.get(article.topic) if not comm and article.topic else none %}
+{% macro wall() %}
+      <div class="veil" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="wall">
+        <h3 class="h4">{% if lock == 'older' %}Older stories open with the pass{% else %}That was story number {{ free_a_day }} today{% endif %}</h3>
+        <p>{% if lock == 'older' %}This one is from {{ published|day }}. The last {{ free_days_back }} days are free, and so are {{ free_older }} older stories a month. You have read yours.{% else %}{{ free_a_day }} full stories a day are free, and tomorrow there are {{ free_a_day }} new ones. The brief and all headlines stay open.{% endif %}</p>
+        <a class="btn btn-solid btn-big" href="{{ url_for('reading_pass', next=request.path) }}" data-track="pass_wall" data-method="{{ lock }}">Get the pass, ₹{{ pass_price }} for {{ pass_days }} days</a>
+        <a class="plain-link" href="{{ url_for('reading_pass', next=request.path, _anchor='open') }}">I have paid or have a code</a>
+      </div>
+{% endmacro %}
 {% if comm %}<div class="progress" aria-hidden="true"><span></span></div>{% endif %}
 <div class="story-page">
-<article class="story" data-id="{{ key }}" data-source="{{ source }}" data-size="normal"{% if in_hindi %} data-lang="hi"{% endif %} data-topic="{{ article.topic if not comm and article.topic else '' }}">
+<article class="story"{% if lock %} data-locked{% endif %} data-id="{{ key }}" data-source="{{ source }}" data-size="normal"{% if in_hindi %} data-lang="hi"{% endif %} data-topic="{{ article.topic if not comm and article.topic else '' }}">
   {% if photo %}
   <figure class="story-photo" data-photo>
     <img src="{{ photo|photo('cover') }}" data-full="{{ photo }}" alt="" width="1200" height="675" fetchpriority="high">
@@ -93,11 +105,11 @@
   <div class="story-body">
     {% if comm %}
     <p class="answer">{{ article.key_fact or article.description }}</p>
-    {% elif article.key_fact or groq_client %}
+    {% elif article.key_fact or (groq_client and not lock) %}
     <section class="ai" aria-labelledby="ai-title">
       <div class="ai-head"><h2 id="ai-title">{{ icon('sparkle-fill') }}AI summary</h2><div class="ai-tools">
-        {% if hindi_on %}<button class="btn btn-s btn-soft" type="button" data-hindi aria-pressed="{{ 'true' if in_hindi else 'false' }}"{% if not article.key_fact %} hidden{% endif %}><span lang="{{ 'en' if in_hindi else 'hi' }}">{{ 'English' if in_hindi else 'हिंदी' }}</span></button>{% endif %}
-        <button class="btn btn-s btn-soft" type="button" data-listen aria-pressed="false" hidden>{{ icon('headphones', True) }}<span>Listen</span></button></div></div>
+        {% if hindi_on and not lock %}<button class="btn btn-s btn-soft" type="button" data-hindi aria-pressed="{{ 'true' if in_hindi else 'false' }}"{% if not article.key_fact %} hidden{% endif %}><span lang="{{ 'en' if in_hindi else 'hi' }}">{{ 'English' if in_hindi else 'हिंदी' }}</span></button>{% endif %}
+        {% if not lock %}<button class="btn btn-s btn-soft" type="button" data-listen aria-pressed="false" hidden>{{ icon('headphones', True) }}<span>Listen</span></button>{% endif %}</div></div>
       {% if hindi %}
       <div class="said" id="in-hindi" lang="hi" data-title="{{ hindi.title }}"{% if not in_hindi %} hidden{% endif %}>
         <p class="answer sweep"><mark>{{ hindi.key_fact }}</mark>{% if hindi.rest %}<span class="rest"> {{ hindi.rest }}</span>{% endif %}</p>
@@ -107,8 +119,8 @@
       {% endif %}
       {% if article.key_fact %}
       <div class="said" id="in-english" data-title="{{ article.title|curly }}"{% if in_hindi %} hidden{% endif %}>
-      <p class="answer sweep"><mark>{{ article.key_fact }}</mark>{% if article.rest %}<span class="rest"> {{ article.rest }}</span>{% endif %}</p>
-      {% if takeaways %}<h3 class="takes-title">Key takeaways</h3><ul class="takes">{% for t in takeaways %}<li>{{ icon('check-circle-fill') }}<span>{{ t }}</span></li>{% endfor %}</ul>{% endif %}
+      <p class="answer sweep"><mark>{{ article.key_fact }}</mark>{% if article.rest %}<span class="rest for-pass"> {{ article.rest }}</span>{% endif %}</p>
+      {% if takeaways %}<h3 class="takes-title">Key takeaways</h3><ul class="takes for-pass">{% for t in takeaways %}<li>{{ icon('check-circle-fill') }}<span>{{ t }}</span></li>{% endfor %}</ul>{% endif %}
       </div>
       {% else %}
       <div id="writing" role="status">
@@ -116,11 +128,13 @@
         <p class="byline">Our AI is reading the full report. This takes a few seconds.</p>
       </div>
       {% endif %}
+      {% if lock %}{{ wall() }}{% endif %}
       <p class="byline" id="by-ai"{{ '' if article.key_fact and not in_hindi else ' hidden' }}>AI wrote this from {{ source }}'s report, and AI can be wrong. <a href="mailto:{{ contact_email }}?subject={{ 'Mistake in a summary'|urlencode }}&amp;body={{ ('The summary on this page has a mistake:\n' ~ address ~ '\n\nWhat is wrong: ')|urlencode }}">Tell us about a mistake</a></p>
     </section>
     {% if not article.key_fact and article.blurb %}<p id="blurb" class="blurb">{{ article.blurb|truncate(420) }}</p>{% endif %}
-    {% elif article.blurb %}
-    <p class="answer">{{ article.blurb|truncate(420) }}</p>
+    {% else %}
+    {% if article.blurb %}<p class="answer">{{ article.blurb|truncate(420) }}</p>{% endif %}
+    {% if lock %}{{ wall() }}{% endif %}
     {% endif %}
 
     {% if comm %}
@@ -134,17 +148,17 @@
 
     <div class="story-tools" role="group" aria-label="Tools for this story">
       {% if comm %}<button class="btn btn-s btn-soft" type="button" data-listen aria-pressed="false" hidden>{{ icon('headphones') }}<span>Listen</span></button>{% endif %}
-      {% if session.user_id or not comm %}
+      {% if (session.user_id or not comm) and not lock %}
       <button class="btn btn-s btn-soft save-text" type="button" data-save="{{ key }}" data-community="{{ 'true' if comm else 'false' }}" data-title="{{ article.title }}" data-source="{{ source }}" data-image="{{ photo or '' }}" data-description="{{ (article.description or '')|truncate(300) }}" data-published="{{ published|iso if published else '' }}" aria-pressed="{{ 'true' if is_bookmarked else 'false' }}">{{ icon('bookmark-simple') }}{{ icon('bookmark-simple-fill') }}<span>{{ 'Saved' if is_bookmarked else 'Save' }}</span></button>
       {% endif %}
       <button class="btn btn-s btn-soft" type="button" data-share popovertarget="share">{{ icon('share-network') }}Share</button>
-      {% if not comm %}<button class="btn btn-s btn-soft" type="button" data-picture data-script="{{ asset('card.js') }}" data-photo-url="{{ asset('landing/hero-nirmahal-ghat-mobile-900.webp') }}">{{ icon('image') }}Share as picture</button>{% endif %}
+      {% if not comm and not lock %}<button class="btn btn-s btn-soft" type="button" data-picture data-script="{{ asset('card.js') }}" data-photo-url="{{ asset('landing/hero-nirmahal-ghat-mobile-900.webp') }}">{{ icon('image') }}Share as picture</button>{% endif %}
       <button class="icon-btn soft" type="button" data-size-toggle aria-label="Text size">{{ icon('text-aa') }}</button>
       <button class="icon-btn soft only-wide" type="button" data-print aria-label="Print">{{ icon('printer') }}</button>
       {% if comm and session.user_id %}<button class="btn btn-s btn-quiet" type="button" data-report>{{ icon('flag') }}Report</button>{% endif %}
       {% if comm and session.is_admin %}<button class="btn btn-s btn-quiet" type="button" data-remove>{{ icon('trash') }}Delete post</button>{% endif %}
     </div>
-    {% if not comm %}
+    {% if not comm and not lock %}
     <dialog class="box picture" id="picture" aria-labelledby="picture-title">
       <h2 class="h4" id="picture-title">Share as a picture</h2>
       <p class="small">Sized for your WhatsApp status or Instagram story.</p>
@@ -180,7 +194,9 @@
     </a>
     {% endfor %}
 
- {%- if can_support and article.key_fact %}
+ {%- if pass_on and not has_pass and not lock and not comm and article.key_fact %}
+    <p class="quiet small ask"><a href="{{ url_for('reading_pass') }}">{% if published and published|is_older %}{{ free_older }} older stories a month are free. The pass opens all of them.{% else %}₹{{ pass_price }} opens every story for {{ pass_days }} days, without ads{% endif %}</a></p>
+    {%- elif can_support and not pass_on and article.key_fact %}
     <p class="quiet small ask"><a href="{{ url_for('support') }}">Did BrieflyAI save you time? Buy us a chai, from ₹50</a></p>
     {%- endif %}
 

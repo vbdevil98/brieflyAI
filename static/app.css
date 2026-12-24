@@ -868,3 +868,51 @@ button.door { width: 100%; text-align: left; font: inherit; } .band .doors { mar
 @media print { .ask { display: none !important; } }
 /* Google may pin an ad to the bottom of the screen: the tab bar moves above it instead of hiding below */
 .tabbar { translate: 0 calc(-1 * var(--pinned, 0px)); }
+
+/* The pass: what it opens, how to get it, and the place where a story stops without it */
+.tk { max-width: 1040px; margin-inline: auto; padding: 24px 0 80px; }
+.tk-head { max-width: 680px; margin-bottom: 32px; } .tk-head .lede { margin-top: 12px; }
+.tk-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: start; }
+.gains { display: grid; gap: 24px; margin: 24px 0; padding: 0; list-style: none; }
+.gains li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 16px; } .gains .i { margin-top: 2px; color: var(--teal); }
+.gains h3, .tk-steps h3 { font: 700 1rem/1.5rem var(--sans, Manrope, sans-serif); color: var(--ink); } .gains p { margin-top: 2px; }
+.gains a, .tk-buy a:not(.btn), .tk-ask a, .month-note a { color: var(--teal); }
+.tk-buy, .tk-mine { scroll-margin-top: 96px; padding: 24px 16px; border: 1px solid var(--line); border-radius: 24px; background: var(--card); }
+.tk-steps { display: grid; gap: 32px; margin: 24px 0; padding: 0; list-style: none; counter-reset: step; }
+.tk-steps > li { position: relative; padding-left: 48px; counter-increment: step; }
+.tk-steps > li::before { content: counter(step); position: absolute; left: 0; top: -4px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--teal-soft); color: var(--teal); font-weight: 700; }
+.tk-steps .chai-code { margin: 16px 0; } .tk-steps .quiet { margin-top: 4px; } .tk-steps form { margin-top: 12px; } .tk-steps .btn-big { width: 100%; }
+.tk .upi { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; padding: 8px 8px 8px 12px; border: 1px solid var(--edge); border-radius: 16px; }
+.tk-wrong { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; margin-top: 12px; font-size: .875rem; line-height: 1.25rem; font-weight: 600; color: var(--danger); } .tk-wrong .i { width: 20px; height: 20px; } .tk-wrong + .btn { margin-top: 16px; }
+.tk [aria-invalid="true"] { border-color: var(--danger); }
+.tk-have { border-top: 1px solid var(--line); } .tk-have summary { display: flex; justify-content: space-between; gap: 16px; padding: 16px 0; font-weight: 600; color: var(--ink); cursor: pointer; list-style: none; } .tk-have summary::-webkit-details-marker { display: none; }
+.tk-have[open] summary .i { rotate: 180deg; }
+.tk-mine { margin-bottom: 40px; background: var(--teal-soft); border-color: transparent; } .tk-mine .door-icon { background: var(--card); } .tk-mine h1 { margin-top: 16px; } .tk-mine .lede { margin-top: 8px; color: var(--ink); }
+.tk-code { max-width: 480px; margin: 24px 0; } .tk-code .upi { background: var(--card); } .tk-code code { font: 700 1.125rem/1.75rem ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; color: var(--ink); overflow-wrap: anywhere; } .tk-mine .quiet { color: var(--text); }
+.tk-ask { max-width: 680px; } .tk-steps > li[id] { scroll-margin-top: 120px; }
+.wall { margin-top: 8px; padding: 24px 16px; border-radius: 24px; background: var(--teal-soft); text-align: center; } .wall p { max-width: 48ch; margin: 8px auto 16px; color: var(--text); } .wall .plain-link { display: block; width: fit-content; margin: 16px auto 0; }
+.veil { display: grid; gap: 12px; margin-top: 16px; -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); } .veil i { height: 12px; border-radius: 6px; background: var(--press); } .veil i:nth-child(2) { width: 92%; } .veil i:nth-child(3) { width: 64%; }
+.older { display: inline-flex; align-items: center; gap: 4px; color: var(--quiet); } .older .i { color: var(--teal); }
+.day-doors { margin: 0 0 24px; }
+.letterhead { margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--line); font: 400 1.5rem/2rem var(--serif); color: var(--ink); text-align: center; overflow-wrap: anywhere; } .school-name { margin-bottom: 24px; }
+
+/* The month on one page */
+.month { max-width: 1040px; margin-inline: auto; padding-bottom: 64px; } .month .lede { margin-top: 8px; color: var(--ink); } .month .lede + .quiet { margin-top: 8px; }
+.month-sheet h2 .num { margin-left: auto; font: 500 .875rem/1.25rem var(--sans, Manrope, sans-serif); }
+.month-sheet li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 8px; padding: 12px 0; } .month-sheet li::before { content: none; }
+.month-sheet time { font-size: .875rem; line-height: 1.5rem; font-weight: 700; color: var(--teal); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.month-sheet li p { font-size: 1rem; line-height: 1.5rem; } .month-sheet li a { display: inline; margin: 0; font-size: inherit; line-height: inherit; color: var(--ink); text-decoration: none; } .month-sheet li a:hover { text-decoration: underline; } .month-sheet li .quiet { font-size: .875rem; white-space: nowrap; }
+.month-more { display: flex; align-items: center; gap: 8px; padding: 12px 0 0 64px; font-size: .875rem; line-height: 1.25rem; font-weight: 600; color: var(--quiet); } .month-more .i { color: var(--teal); }
+.month .wall { margin-top: 24px; } .month-note { margin-top: 24px; max-width: 72ch; }
+@media (min-width: 760px) { .tk-buy, .tk-mine, .wall { padding: 32px; } .month-sheet { padding: 32px; } }
+@media (min-width: 1000px) {
+  .tk { padding-top: 48px; } .tk-grid { grid-template-columns: minmax(0, 1fr) 420px; gap: 48px 80px; grid-template-rows: auto 1fr; } .tk-buy { grid-area: 1 / 2 / 3; } .tk-ask { grid-area: 2 / 1; }
+  .month-sheet { columns: 2; column-gap: 56px; } .month-sheet section { break-inside: avoid-column; } .month-sheet section + section { margin-top: 0; padding-top: 0; } .month-sheet section { margin-bottom: 40px; } .month-sheet section:has(li:nth-child(9)) { break-inside: auto; }
+  .month-sheet li { break-inside: avoid; } .month-sheet h2 { break-after: avoid; }
+}
+@media print {
+  .month .wall, .month-more, .school-name, .month .page-head .quiet { display: none !important; }
+  .month { max-width: none; } .month-sheet { columns: 2; column-gap: 24px; } .month-sheet section { margin: 0 0 12px; break-inside: auto; } .month-sheet h2 { font-size: 13pt; line-height: 16pt; break-after: avoid; } .month-sheet h2 .i, .month-sheet h2 .num { display: none; }
+  .month-sheet li { grid-template-columns: 40px 1fr; gap: 6px; padding: 3px 0; border: 0; break-inside: avoid; } .month-sheet li p { font-size: 9.5pt; line-height: 12.5pt; } .month-sheet time { font-size: 8.5pt; line-height: 12.5pt; } .month-sheet li a { display: inline !important; } .month-sheet li .quiet { font-size: 8pt; }
+}
+@media (max-width: 340px) { .deck-end .lede { display: none; } } /* the smallest phones: the heading must not slide under the bar */

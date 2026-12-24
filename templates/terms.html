@@ -12,8 +12,14 @@
     <p style="margin-top:16px">These are the rules for using BrieflyAI. By using the site you agree to them. If you do not agree, please do not use it. The <a href="{{ url_for('privacy') }}">privacy policy</a> explains how we handle your information.</p>
 
     <h2 id="what">What BrieflyAI is</h2>
-    <p>BrieflyAI gathers news stories from the public feeds of newsrooms and uses artificial intelligence to write short summaries and key takeaways. It also has a Community Hub where registered readers can post stories and comments. BrieflyAI is free to use.</p>
-    <p>It may earn money from ads and from <a href="{{ url_for('advertise') }}">sponsors</a>. Both are always marked, and neither decides what is written here.{% if can_support %} Readers can also <a href="{{ url_for('support') }}">support it</a>. That is a gift: it buys nothing, and nothing is owed in return.{% endif %}</p>
+    <p>BrieflyAI gathers news stories from the public feeds of newsrooms and uses artificial intelligence to write short summaries and key takeaways. It also has a Community Hub where registered readers can post stories and comments.{% if pass_on %} The news of the day is free to read. A pass opens more, as described <a href="#pass">below</a>.{% else %} BrieflyAI is free to use.{% endif %}</p>
+    <p>It may earn money from ads and from <a href="{{ url_for('advertise') }}">sponsors</a>. Both are always marked, and neither decides what is written here.{% if can_support %} Readers can also <a href="{{ url_for('support') }}">support it</a>. That is a gift, and nothing is owed in return.{% endif %}</p>
+{% if pass_on %}
+    <h2 id="pass">The pass</h2>
+    <p>The <a href="{{ url_for('reading_pass') }}">BrieflyAI Pass</a> costs ₹{{ pass_price }} and runs for {{ pass_days }} days after the day you pay. It is one payment: nothing renews by itself. It opens the older stories and the other extras named on the pass page, lifts the daily limit and removes ads.</p>
+    <p>You pay for our own summaries, their archive and the pages made from them. The newsrooms’ articles are not part of the pass.</p>
+    <p>The pass is for you and your family. Please do not publish the code or the number of your payment, and do not type a payment number that is not yours. If your pass does not open, write to <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> with the number of the payment: we open it for you or send the money back. The seller is {% if owner_name %}the person named on the <a href="{{ url_for('about') }}">About page</a>{% else %}the operator of BrieflyAI{% endif %}, who also answers complaints at that address.</p>
+{% endif %}
 
     <h2 id="ai">AI can be wrong</h2>
     <p>Summaries and takeaways are written automatically. They can be incomplete, out of date or simply wrong. They are general information only, and not legal, financial, medical or any other professional advice. Read the original article before relying on a story, and do not make important decisions based on a summary alone.</p>

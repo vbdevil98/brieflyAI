@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ name }} Current Affairs in {{ count }} Sentences | BrieflyAI{% endblock %}
+{% block meta_description %}{{ name }} on one page: {{ count }} events from India and the world in one sentence each, by subject. Current affairs for exams, quizzes and anybody who was away.{% endblock %}
+{% block content %}
+<div class="month">
+  <div class="page-head">
+    <h1 class="h2">{{ name }} on one page</h1>
+    <p class="lede">{{ count }} events in one sentence each: what to remember for exams, quizzes, or if you were away.</p>
+    <p class="quiet">{% if running %}The month is still running, so this page grows. {% endif %}Tap a sentence for the whole story.</p>
+  </div>
+  <div class="school-acts" role="group" aria-label="This page">
+    {% if whole %}<button class="btn btn-solid" type="button" data-print>{{ icon('printer') }}Print or save as PDF</button>
+    {% else %}<a class="btn btn-solid" href="{{ url_for('reading_pass', next=request.path) }}" data-track="pass_wall" data-method="month">{{ icon('ticket') }}Open all {{ count }}</a>{% endif %}
+    {% if older %}<a class="btn btn-soft" href="{{ url_for('month_review', month=older) }}">{{ icon('caret-left', True) }}The month before</a>{% endif %}
+    {% if newer %}<a class="btn btn-soft" href="{{ url_for('month_review', month=newer) }}">The month after{{ icon('caret-right', True) }}</a>{% endif %}
+  </div>
+  <div class="sheet month-sheet">
+    {% for s in sections %}
+    <section aria-labelledby="m-{{ s.slug }}">
+      <h2 class="h4" id="m-{{ s.slug }}">{{ icon(s.icon) }}{{ s.label }}<span class="quiet num">{{ s.all|length }}</span></h2>
+      <ol>
+        {% for e in s.shown %}
+        <li><time datetime="{{ e.day }}">{{ e.day[8:]|int }} {{ short[:3] }}</time><p><a href="{{ url_for('article_detail', article_hash_id=e.id) }}">{{ e.text|curly }}</a> <span class="quiet">{{ e.source }}</span></p></li>
+        {% endfor %}
+      </ol>
+      {% if s.all|length > s.shown|length %}<p class="month-more">{{ icon('lock-simple', True) }}{{ s.all|length - s.shown|length }} more with the pass</p>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+  {% if not whole %}
+  <aside class="wall" aria-labelledby="wall-title">
+    <h2 class="h4" id="wall-title">The other {{ count - shown }} open with the pass</h2>
+    <p>₹{{ pass_price }} for {{ pass_days }} days, one payment and no account. You can print this page, read every older story behind it and see no ads.</p>
+    <a class="btn btn-solid btn-big" href="{{ url_for('reading_pass', next=request.path) }}" data-track="pass_wall" data-method="month">Get the pass for ₹{{ pass_price }}</a>
+  </aside>
+  {% endif %}
+  <p class="quiet small month-note">The sentences are based on the newspapers’ reports, and AI helped to write and choose them. Check a fact at the source before you rely on it in an exam.</p>
+</div>
+{% endblock %}

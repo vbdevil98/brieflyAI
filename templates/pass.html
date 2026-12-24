@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Your BrieflyAI Pass' if code else 'The BrieflyAI Pass: ₹' ~ pass_price ~ ' for ' ~ pass_days ~ ' Days' }} | BrieflyAI{% endblock %}
+{% block meta_description %}Go back as far as you like: every older story, the month on one page, no daily limit and no ads. ₹{{ pass_price }} for {{ pass_days }} days with any UPI app. No account, no renewal.{% endblock %}
+{% block robots_meta %}{% if code or wrong or onward %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
+{% block canonical_url %}{{ url_for('reading_pass', _external=True) }}{% endblock %}
+{% block content %}
+{% set month_name = (month ~ '-01')|day %}
+<div class="tk">
+  {% if code %}
+  <section class="tk-mine" id="yours" aria-labelledby="mine">
+    <span class="door-icon">{{ icon('ticket') }}</span>
+    <h1 class="h2" id="mine">Your pass is open</h1>
+    <p class="lede">Everything is yours to read until the end of {{ until|day }}.</p>
+    <div class="tk-code"><p class="quiet small">Your code</p><p class="upi"><code id="pass-code">{{ code }}</code><button class="btn btn-solid" type="button" data-copy-from="pass-code" data-done="Code copied. Paste it into your notes.">{{ icon('copy') }}Copy</button></p>
+    <p class="quiet small">Keep it: it opens the pass on your other devices, and here again if this browser forgets it.</p></div>
+    <div class="cta"><a class="btn btn-solid btn-big" href="{{ onward or url_for('index') }}">{{ 'Continue with your story' if onward.startswith('/article/') else 'Continue reading' }}</a><a class="btn btn-line btn-big" href="{{ url_for('month_review', month=month) }}">The month on one page</a></div>
+  </section>
+  {% else %}
+  <div class="tk-head">
+    <h1 class="h1">Go back as far as you like</h1>
+    <p class="lede">The BrieflyAI Pass costs ₹{{ pass_price }} for {{ pass_days }} days. One payment, no account, and nothing renews by itself.</p>
+    <a class="btn btn-solid btn-big only-small" href="#open" style="margin-top:24px">How to get it</a>
+  </div>
+  {% endif %}
+  <div class="tk-grid">
+    <section aria-labelledby="gains">
+      <h2 class="h4" id="gains">What the pass opens</h2>
+      <ul class="gains">
+        <li>{{ icon('clock-counter-clockwise') }}<div><h3>Every older story</h3><p>{% if story_count and since %}More than {{ story_count }} finished stories since {{ since }}. {% endif %}Without the pass, the last {{ free_days_back }} days and {{ free_older }} older stories a month are free.</p></div></li>
+        <li>{{ icon('calendar-dots') }}<div><h3>The month on one page</h3><p>What to remember for exams and quizzes, one sentence for each event, sorted by subject and ready to print. <a href="{{ url_for('month_review', month=month) }}">See a sample</a></p></div></li>
+        <li>{{ icon('infinity') }}<div><h3>As many stories as you want</h3><p>Without the pass, {{ free_a_day }} full stories a day are free.</p></div></li>
+        <li>{{ icon('prohibit') }}<div><h3>No ads</h3><p>Pages load without them, on all your devices.</p></div></li>
+        <li>{{ icon('student') }}<div><h3>Your school’s name on the assembly sheet</h3><p>For teachers who print or send <a href="{{ url_for('school_assembly') }}">the headlines of the day</a>.</p></div></li>
+      </ul>
+      <p class="quiet small">Free for everybody, always: every headline, the daily brief and the school assembly news.</p>
+    </section>
+    {% if not code %}
+    <section class="tk-buy" id="open" aria-labelledby="buy">
+      <h2 class="h4" id="buy">How to get it</h2>
+      <ol class="tk-steps">
+        <li><h3>Pay ₹{{ pass_price }} with any UPI app</h3>
+          <div class="chai-code"><img src="{{ url_for('pass_qr') }}" alt="UPI code for ₹{{ pass_price }} to BrieflyAI" width="264" height="264"></div>
+          <p class="quiet small">On this phone? Copy the UPI ID and pay ₹{{ pass_price }} to it in your app.</p>
+          <p class="upi"><code id="pass-upi">{{ upi_id.split('@')[0] }}@<wbr>{{ upi_id.split('@')[1] }}</code><button class="btn btn-soft" type="button" data-copy-from="pass-upi" data-done="UPI ID copied. Paste it in your UPI app." data-track="pass_pay" data-method="copy">{{ icon('copy') }}Copy</button></p>
+          <p class="quiet small">Your app shows a person’s name, because {% if owner_name %}<a href="{{ url_for('about') }}">one person</a>{% else %}one person{% endif %} runs this site.</p></li>
+        <li><h3>Find the number of the payment</h3><p class="quiet small">Open the payment in your app. The number has 12 digits and is called UPI transaction ID, UPI Ref No. or UTR.</p></li>
+        <li id="type"><h3>Type it here</h3>
+          <form method="post" action="{{ url_for('reading_pass') }}#type" data-check>
+            {% if onward %}<input type="hidden" name="next" value="{{ onward }}">{% endif %}
+            <div class="field"><label for="number">UPI number, 12 digits</label><input class="input" id="number" name="number" inputmode="numeric" autocomplete="off" maxlength="40" required value="{{ typed if wrong else '' }}"{% if wrong %} aria-invalid="true" aria-describedby="wrong"{% endif %}><span class="error">Type the 12 digits first.</span></div>
+            {% if wrong %}<p class="tk-wrong" id="wrong" role="alert">{{ icon('warning') }}<span>{{ wrong }}</span></p>{% endif %}
+            <button class="btn btn-solid btn-big" type="submit">I have paid, open my pass</button>
+          </form></li>
+      </ol>
+      <details class="tk-have"><summary>I already have a pass code{{ icon('caret-down') }}</summary>
+        <form method="post" action="{{ url_for('reading_pass') }}#open" data-check>
+          {% if onward %}<input type="hidden" name="next" value="{{ onward }}">{% endif %}
+          <div class="field"><label for="code">Pass code, 16 letters and digits</label><input class="input" id="code" name="number" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" required><span class="error">Type your code first.</span></div>
+          <button class="btn btn-soft" type="submit">Open my pass</button>
+        </form></details>
+    </section>
+    {% endif %}
+    <section class="tk-ask faq" aria-label="Questions about the pass">
+      <details><summary>When does it end?{{ icon('caret-down') }}</summary><p>{{ pass_days }} days after the day you paid. It never renews by itself. Pay again early and the days are added.</p></details>
+      <details><summary>It does not open. What now?{{ icon('caret-down') }}</summary><p>Write to <a href="mailto:{{ contact_email }}?subject={{ 'My BrieflyAI Pass'|urlencode }}">{{ contact_email }}</a> with the number of your payment. We open the pass for you or send your money back.</p></details>
+      <details><summary>What am I paying for?{{ icon('caret-down') }}</summary><p>For our own summaries, their archive and the pages made from them. The newspapers’ articles are not part of it: they stay on the newspapers’ sites, and every story here links to them.</p></details>
+      <details><summary>Can I share it?{{ icon('caret-down') }}</summary><p>With your family, yes. Please do not publish the code: a payment that opens on many devices stops working.</p></details>
+    </section>
+  </div>
+</div>
+{% endblock %}

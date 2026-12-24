@@ -52,6 +52,15 @@
   </form>
   {% endif %}
 </div>
+{% if pass_on and current_filter_date and articles %}
+{% set old_day = current_filter_date < free_from.isoformat() %}
+{% if (old_day and not has_pass) or month_page(current_filter_date[:7]) %}
+<div class="doors day-doors">
+  {% if old_day and not has_pass %}<a class="door" href="{{ url_for('reading_pass', next=request.path) }}" data-track="pass_wall" data-method="day"><span class="door-icon">{{ icon('ticket') }}</span><span><b>Read every story of this day</b><span>The headlines are free. Full summaries from before {{ free_from.isoformat()|day }} open with the pass, ₹{{ pass_price }} for {{ pass_days }} days.</span></span>{{ icon('arrow-right') }}</a>{% endif %}
+  {% if month_page(current_filter_date[:7]) %}<a class="door" href="{{ url_for('month_review', month=current_filter_date[:7]) }}"><span class="door-icon">{{ icon('calendar-dots') }}</span><span><b>The whole month on one page</b><span>What to remember, one sentence for each event</span></span>{{ icon('arrow-right') }}</a>{% endif %}
+</div>
+{% endif %}
+{% endif %}
 <div class="list">
   {% if articles %}
   <div class="rows">

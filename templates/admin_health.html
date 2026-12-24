@@ -27,11 +27,21 @@
   <section aria-labelledby="h-readers">
     <h2 class="h4" id="h-readers">Readers</h2>
     <p class="quiet" style="margin-top:8px">People who had a page open for four seconds, by day. This is what a sponsor asks for.</p>
-    {% if readers %}<div class="scroll" style="margin-top:16px"><table>
+    {% if readers %}<div class="scroll" style="margin-top:16px" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table>
       <thead><tr><th scope="col">Day</th>{% for p, label in read_places.items() %}<th scope="col" class="r">{{ label }}</th>{% endfor %}</tr></thead>
       <tbody>{% for day, counts in readers %}<tr><td>{{ day|day }}</td>{% for p in read_places %}<td class="r">{{ counts.get(p, 0) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
     </table></div>{% else %}<p class="quiet">Nobody yet since the last restart.</p>{% endif %}
   </section>
+  {% if pass_on %}
+  <section aria-labelledby="h-passes">
+    <h2 class="h4" id="h-passes">Passes</h2>
+    <p class="quiet" style="margin-top:8px">Every payment number that opened a pass since the last restart. Compare the last four digits with the payments in your UPI app.</p>
+    {% if passes %}<div class="scroll" style="margin-top:16px" tabindex="0" role="region" aria-label="Table of passes, scrolls sideways"><table>
+      <thead><tr><th scope="col">Paid on</th><th scope="col">Number ends with</th><th scope="col">Runs until</th><th scope="col" class="r">Used</th></tr></thead>
+      <tbody>{% for p in passes %}<tr><td>{{ p.paid|day }}</td><td>{{ p.ends }}</td><td>{{ p.until|day }}</td><td class="r">{{ p.uses }}</td></tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p class="quiet">None yet.</p>{% endif %}
+  </section>
+  {% endif %}
 
   <section aria-labelledby="h-space">
     <h2 class="h4" id="h-space">Database space</h2>
@@ -50,7 +60,7 @@
   <section aria-labelledby="h-ai">
     <h2 class="h4" id="h-ai">Summaries and services today</h2>
     <p style="margin-top:8px"><b>{{ summaries_today if summaries_today is not none else 'Unknown' }}</b> summaries written since midnight UTC (5:30 am in India), when the free limits start again.</p>
-    <div class="scroll" style="margin-top:16px"><table>
+    <div class="scroll" style="margin-top:16px" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table>
       <thead><tr><th scope="col">Service</th><th scope="col" class="r">Used</th><th scope="col" class="r">Our limit</th><th scope="col">State</th></tr></thead>
       <tbody>
         {% for lane, u in report.usage.groq.items() %}<tr><td>Groq, {{ lane.split('#')[0] }}</td><td class="r">{{ u.requests or 0 }}</td><td class="r">{{ groq_per_day }}</td><td>{% if u.dead %}<span class="state-bad">Switched off by Groq</span>{% elif u.cooling %}Resting for a minute{% else %}<span class="state-ok">Ready</span>{% endif %}</td></tr>

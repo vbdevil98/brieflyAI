@@ -13,9 +13,19 @@
   })();
   B.recent.add({ url: location.pathname, title: title, source: story.dataset.source });
 
+  /* A locked story that is shown again from memory, after the pass was opened, asks the server once more. */
+  if (story.hasAttribute('data-locked')) { addEventListener('pageshow', function (e) { if (e.persisted) { location.reload(); } }); }
+
   /* Counted only when a person has it open for a few seconds; robots that fetch pages are not readers. */
-  var timer, count = function () { clearTimeout(timer); if (!document.hidden) { timer = setTimeout(function () { if (navigator.sendBeacon) { navigator.sendBeacon('/api/seen/' + id); } document.removeEventListener('visibilitychange', count); }, 4000); } };
-  document.addEventListener('visibilitychange', count); count();
+  function told() {
+    fetch('/api/seen/' + id, { method: 'POST', keepalive: true }).then(function (r) { return r.status === 200 ? r.json() : null; }).then(function (d) {
+      if (!d) { return; }
+      var n = d.left === 1 ? '1 more' : d.left + ' more';
+      B.say(d.older ? (d.left ? 'An older story. ' + n + ' this month without the pass.' : 'That was your last free older story this month.') : (d.left ? n + ' full ' + (d.left === 1 ? 'story' : 'stories') + ' today without the pass.' : 'That was your last free story today.'), 6);
+    }).catch(function () { /* only a number */ });
+  }
+  var timer, count = function () { clearTimeout(timer); if (!document.hidden) { timer = setTimeout(function () { document.removeEventListener('visibilitychange', count); told(); }, 4000); } };
+  if (!story.hasAttribute('data-locked')) { document.addEventListener('visibilitychange', count); count(); }
 
   /* --- The AI summary, when it is still being written --- */
   (function () {

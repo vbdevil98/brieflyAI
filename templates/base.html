@@ -35,7 +35,7 @@
 {% if ads_on_page %}<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ adsense_client }}" crossorigin="anonymous"></script>{% endif %}
 {% block head_extra %}{% endblock %}
 </head>
-<body{% block body_attrs %}{% endblock %} data-icons="{{ asset('icons.svg') }}"{% if ga_measurement_id %} data-ga="{{ ga_measurement_id }}"{% endif %}{% if session.user_id %} data-user="yes"{% endif %}{% set place = {'index': 'news' if is_main_homepage else '', 'brief': 'brief', 'school_assembly': 'school', 'school_assembly_hindi': 'school', 'hindi_news': 'hindi', 'support': 'support', 'advertise': 'advertise'}.get(request.endpoint) %}{% if place %} data-place="{{ place }}"{% endif %} data-saved="{{ url_for('profile') if session.user_id else url_for('saved_stories') }}">
+<body{% block body_attrs %}{% endblock %} data-icons="{{ asset('icons.svg') }}"{% if ga_measurement_id %} data-ga="{{ ga_measurement_id }}"{% endif %}{% if session.user_id %} data-user="yes"{% endif %}{% if has_pass %} data-pass="yes"{% endif %}{% set place = {'index': 'news' if is_main_homepage else '', 'brief': 'brief', 'school_assembly': 'school', 'school_assembly_hindi': 'school', 'hindi_news': 'hindi', 'support': 'support', 'advertise': 'advertise', 'reading_pass': 'pass', 'month_review': 'month'}.get(request.endpoint) %}{% if place %} data-place="{{ place }}"{% endif %} data-saved="{{ url_for('profile') if session.user_id else url_for('saved_stories') }}">
 {% block shell %}
 <a class="skip" href="#main">Skip to the page</a>
 {% block header %}
@@ -91,6 +91,7 @@
           <li><a href="{{ url_for('brief') }}">Today’s brief</a></li>
           {% if hindi_on %}<li><a href="{{ url_for('hindi_news') }}" lang="hi">हिंदी में ख़बरें</a></li>{% endif %}
           <li><a href="{{ url_for('school_assembly') }}">School assembly news</a></li>
+          {% if pass_on %}<li><a href="{{ url_for('newest_month') }}">The month on one page</a></li>{% endif %}
           {% for cat in categories %}<li><a href="{{ url_for('index', category_name=cat) }}">{{ category_labels.get(cat, cat) }}</a></li>{% endfor %}
           <li><a href="{{ url_for('rss_feed') }}">RSS feed</a></li>
         </ul>
@@ -101,6 +102,7 @@
           <li><a href="{{ url_for('landing') }}">How it works</a></li>
           <li><a href="{{ url_for('about') }}">About</a></li>
           <li><a href="{{ url_for('contact') }}">Contact</a></li>
+          {% if pass_on %}<li><a href="{{ url_for('reading_pass') }}">{{ 'Your pass' if has_pass else 'The pass' }}</a></li>{% endif %}
           {% if can_support %}<li><a href="{{ url_for('support') }}">Support us</a></li>{% endif %}
           <li><a href="{{ url_for('advertise') }}">Sponsor a page</a></li>
           <li><a href="{{ url_for('privacy') }}">Privacy</a></li>
@@ -143,6 +145,7 @@
     </ul>
     <h2>You</h2>
     <ul>
+      {% if pass_on %}<li><a href="{{ url_for('reading_pass') }}"{% if request.endpoint == 'reading_pass' %} aria-current="page"{% endif %}><span>{{ 'Your pass' if has_pass else 'Get the pass, ₹' ~ pass_price }}</span>{{ icon('ticket') }}</a></li>{% endif %}
       {% if session.user_id %}
       <li><a href="{{ url_for('profile') }}">Saved stories and account</a></li>
       <li><button class="menu-btn" type="button" data-close data-open="post">Write a post</button></li>
