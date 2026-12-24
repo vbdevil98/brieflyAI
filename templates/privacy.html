@@ -33,7 +33,7 @@
     <ul>
       <li><b>Render</b> runs the website.</li>
       <li><b>{{ database_name }}</b> stores the stories, accounts and comments.</li>
-      <li><b>Groq</b> runs the AI that writes summaries. It receives the text of news articles, and our summaries to translate them into Hindi. If you post to the Community Hub, it also receives your post, to write its summary. It never receives your name, username or email address.</li>
+      <li><b>Groq</b> runs the AI that writes summaries. It receives the text of news articles{% if hindi_on %}, and our summaries to translate them into Hindi{% endif %}. If you post to the Community Hub, it also receives your post, to write its summary. It never receives your name, username or email address.</li>
       <li><b>ScraperAPI</b> fetches some articles for us. It receives the address of the article and nothing about you.</li>
     </ul>
 

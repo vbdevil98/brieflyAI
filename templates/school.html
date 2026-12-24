@@ -3,7 +3,7 @@
 {% block title %}{% if hindi %}स्कूल असेंबली न्यूज़ आज, {{ short_date }}: मुख्य समाचार | BrieflyAI{% else %}School Assembly News Headlines Today, {{ short_date }} | BrieflyAI{% endif %}{% endblock %}
 {% block meta_description %}{% if hindi %}{{ date }} की स्कूल असेंबली के लिए {{ count }} मुख्य समाचार: देश, दुनिया, खेल और विज्ञान, आज के विचार के साथ। पढ़ने, कॉपी करने या प्रिंट करने के लिए तैयार।{% else %}{{ count }} headlines for school assembly on {{ date }}: India, world, business, sports and science in one sentence each, with a thought for the day. Copy or print them.{% endif %}{% endblock %}
 {% block robots_meta %}{% if not ready %}<meta name="robots" content="noindex, follow">{% endif %}
-<link rel="alternate" hreflang="en-IN" href="{{ url_for('school_assembly', _external=True) }}"><link rel="alternate" hreflang="hi-IN" href="{{ url_for('school_assembly_hindi', _external=True) }}">{% endblock %}
+{% if hindi_on %}<link rel="alternate" hreflang="en-IN" href="{{ url_for('school_assembly', _external=True) }}"><link rel="alternate" hreflang="hi-IN" href="{{ url_for('school_assembly_hindi', _external=True) }}">{% endif %}{% endblock %}
 {% block head_extra %}
 {% if ready %}
 <script type="application/ld+json">

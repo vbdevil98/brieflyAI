@@ -748,7 +748,7 @@ def announce_new_pages():
     turn = f"{now.date()} {'afternoon' if now.hour >= 14 else 'morning' if now.hour >= 5 else 'night'}"
     if turn != _notices['daily'] and not turn.endswith('night'):  # the pages that renew themselves every day
         _notices['daily'] = turn
-        announce_later(*DAILY_PAGES)
+        announce_later(*(page for page in DAILY_PAGES if HINDI_ON or 'hindi' not in page))
     with _new_pages_lock:
         paths = list(_new_pages)
         _new_pages.clear()
@@ -2022,7 +2022,7 @@ def article_detail(article_hash_id):
         day = at.astimezone(INDIAN_TIMEZONE).date().isoformat() if at else ''
         past_day = day if day in days_with_stories() else None
         others, next_up = decorate_articles(told_by_others(article_data)), read_next(article_data)
-        hindi = hindi_of([article_hash_id]).get(article_hash_id)
+        hindi = hindi_of([article_hash_id]).get(article_hash_id) if HINDI_ON else None
     return render_template("story.html",
                            article=article_data,
                            others=others, next_up=next_up, hindi=hindi, past_day=past_day, in_hindi=bool(hindi) and request.args.get('hl') == 'hi',
@@ -3536,7 +3536,7 @@ def web_manifest():
         "theme_color": "#F6F2EA",
         "shortcuts": [
             {"name": "Today's brief", "url": "/brief"},
-            {"name": "News in Hindi", "url": "/hindi"},
+            {"name": "News in Hindi", "url": "/hindi"} if HINDI_ON else {"name": "School assembly news", "url": "/school-assembly-news"},
             {"name": "Saved stories", "url": "/saved"},
             {"name": "Search the news", "url": "/news#search"},
         ],
@@ -5072,6 +5072,7 @@ _BROKEN_SUMMARY = re.compile(
     r"|\b(?:article|text) is authored by\b"
     r"|\bthe (?:article|text|page) (?:\w+ly )?(?:contains|features|includes|provides) (?:only )?an? (?:professional |detailed |brief )?biograph"
     r"|\bprofessional biograph(?:y|ical)\b.{0,60}\b(?:journalist|editor|author|reporter|correspondent)"
+    r"|[\u0900-\u097F]+(?:[\s,\u0964]+[\u0900-\u097F]+){3}"  # an English summary that is in Hindi
     r"|^[A-Z][\w.'-]+(?: [A-Z][\w.'-]+){1,3} is (?:an?|the) [^.]{0,40}\b" + _JOURNALIST +
     r"\b[^.]{0,120}\b(?:Hindustan Times|Mint|Livemint|India Today|The Hindu|Indian Express|Economic Times|NDTV|Times of India)\b",
     re.I)
@@ -5600,7 +5601,9 @@ def inject_news_helpers():
 # --- News in Hindi -------------------------------------------------------------------------------
 # The Hindi version is a translation of our finished English summary, never a new summary, and it uses
 # the spare model with its own small daily budget, so the English summaries are not touched by it.
-HINDI_ON = os.environ.get('HINDI', 'true').strip().lower() not in ('0', 'false', 'no', 'off')
+# Off since 24 December 2026: read on the live site, three of four translations had a wrong or clumsy
+# word in them. HINDI=true brings everything back, which makes sense only with a better model.
+HINDI_ON = os.environ.get('HINDI', 'false').strip().lower() in ('1', 'true', 'yes', 'on')
 HINDI_DAILY_BUDGET = int(os.environ.get('HINDI_DAILY_BUDGET', '32'))  # requests; one holds two stories
 HINDI_MODELS = [m for m in (os.environ.get('HINDI_MODELS') or 'openai/gpt-oss-120b').split(',') if m.strip() in GROQ_MODELS] or None
 HINDI_PROMPT = (
@@ -5764,6 +5767,8 @@ def hindi_date(day, year=False):
 @page_cache(120)
 def hindi_news():
     """Today's biggest stories in Hindi, one after another on one page."""
+    if not HINDI_ON:
+        return redirect(url_for('index'))  # for now: the address stays good for later
     wanted = decorate_articles(_hindi_wanted())
     told = hindi_of([a['id'] for a in wanted])
     stories = [dict(a, hindi=told[a['id']]) for a in wanted if a['id'] in told][:12]
@@ -5950,7 +5955,7 @@ def school_assembly():
 @app.route('/school-assembly-news/hindi')
 @page_cache(120)
 def school_assembly_hindi():
-    return _school_page(hindi=True)
+    return _school_page(hindi=True) if HINDI_ON else redirect(url_for('school_assembly'))
 
 
 # --- Stories kept on this device, and a reminder in the phone's own calendar ------------------------

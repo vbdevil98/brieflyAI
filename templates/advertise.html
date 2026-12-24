@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Sponsor BrieflyAI: One Line in India’s Short News{% endblock %}
-{% block meta_description %}Sponsor the daily brief, the Hindi page or the school assembly news on BrieflyAI. One clearly marked line at a fixed price, without banners or tracking.{% endblock %}
+{% block meta_description %}Sponsor the daily brief{{ ', the Hindi page' if hindi_on }} or the school assembly news on BrieflyAI. One clearly marked line at a fixed price, without banners or tracking.{% endblock %}
 {% block content %}
 <div class="doc one">
   <article class="doc-text">
     <h1 class="h1">Sponsor BrieflyAI</h1>
     <p class="lede" style="margin-top:16px">One line from you on a page that is made to be read to the end. Clearly marked, at a fixed price, without banners and without tracking.</p>
 
-    <h2>Three places, one sponsor each</h2>
+    <h2>{{ 'Three' if hindi_on else 'Two' }} places, one sponsor each</h2>
     <div class="places">
       <section><span class="door-icon">{{ icon('student') }}</span><div><h3>School assembly news</h3><p>New for every school day, made to be copied, printed and read out. Your line is on the page and on the printed sheet. For schools, books, learning, sports and local shops.</p><a class="plain-link" href="{{ url_for('school_assembly') }}">See the page</a></div></section>
       <section><span class="door-icon">{{ icon('cards-three') }}</span><div><h3>Today’s brief</h3><p>The day in ten stories. Your line stands on the last page, when the reader has finished and has a moment.</p><a class="plain-link" href="{{ url_for('brief') }}">See the brief</a></div></section>
@@ -21,7 +21,7 @@
     <p>Every sponsored line is marked as sponsored. A sponsor never decides which stories appear, in what order or how they are written. We do not hand over anything about our readers.</p>
     <p>We say no to betting and gambling, loans, trading tips and crypto, alcohol and tobacco, political campaigns, miracle cures, and anything that does not belong in front of children.</p>
 
-    <div class="cta"><a class="btn btn-solid btn-big" data-track="sponsor" data-method="mail" href="mailto:{{ contact_email }}?subject=Sponsoring%20BrieflyAI&amp;body=What%20I%20would%20like%20to%20promote%3A%0A%0AWhich%20place%20(school%2C%20brief%2C%20Hindi)%3A%0A%0AFor%20how%20long%3A%0A">{{ icon('envelope-simple') }}Write to us</a></div>
+    <div class="cta"><a class="btn btn-solid btn-big" data-track="sponsor" data-method="mail" href="mailto:{{ contact_email }}?subject=Sponsoring%20BrieflyAI&amp;body=What%20I%20would%20like%20to%20promote%3A%0A%0AWhich%20place%20({{ 'school%2C%20brief%2C%20Hindi' if hindi_on else 'school%20or%20brief' }})%3A%0A%0AFor%20how%20long%3A%0A">{{ icon('envelope-simple') }}Write to us</a></div>
     <p class="quiet small" style="margin-top:16px">It opens your email app with a message to {{ contact_email }}.</p>
   </article>
 </div>
