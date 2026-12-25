@@ -66,7 +66,7 @@
         {% for lane, u in report.usage.groq.items() %}<tr><td>Groq, {{ lane.split('#')[0] }}</td><td class="r">{{ u.requests or 0 }}</td><td class="r">{{ groq_per_day }}</td><td>{% if u.dead %}<span class="state-bad">Switched off by Groq</span>{% elif u.cooling %}Resting for a minute{% else %}<span class="state-ok">Ready</span>{% endif %}</td></tr>
         {% else %}<tr><td colspan="4">Groq is not connected.</td></tr>{% endfor %}
         <tr><td>Summaries made before anyone asks</td><td class="r">{{ report.usage.summaries_made_ahead.used }}</td><td class="r">{{ report.usage.summaries_made_ahead.budget }}</td><td>Spread over the day</td></tr>
-        <tr><td>ScraperAPI</td><td class="r">{{ report.usage.scraperapi.used }}</td><td class="r">{{ report.usage.scraperapi.budget }}</td><td>Free plan: {{ report.usage.scraperapi.free_plan }}</td></tr>
+        {% set purse = report.usage.scraperapi %}<tr><td>ScraperAPI, credits this month</td><td class="r">{{ '{:,}'.format(purse.used) if purse.used is not none else 'Unknown' }}</td><td class="r">{{ '{:,}'.format(purse.cap) if purse.limit else '' }}</td><td>{% if not purse.on %}Not connected{% elif purse.used is none %}ScraperAPI does not answer, so nothing is spent{% elif purse.open %}<span class="state-ok">Ready</span>, {{ purse.today }} of {{ purse.day }} used today{% else %}Paused until the month starts again. The plan has {{ '{:,}'.format(purse.limit) }}.{% endif %}</td></tr>
       </tbody>
     </table></div>
   </section>

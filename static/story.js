@@ -25,7 +25,7 @@
     }).catch(function () { /* only a number */ });
   }
   var timer, count = function () { clearTimeout(timer); if (!document.hidden) { timer = setTimeout(function () { document.removeEventListener('visibilitychange', count); told(); }, 4000); } };
-  if (!story.hasAttribute('data-locked')) { document.addEventListener('visibilitychange', count); count(); }
+  if (!story.hasAttribute('data-locked')) { B.alive(function () { document.addEventListener('visibilitychange', count); count(); }); }
 
   /* --- The AI summary, when it is still being written --- */
   (function () {
@@ -49,16 +49,20 @@
     function stop(text) { $$('.writing-bar', box).forEach(function (b) { b.remove(); }); words.textContent = text; }
     function load() {
       tries++;
-      fetch('/get_article_content/' + id, { headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
+      fetch('/get_article_content/' + id + (B.isAlive() ? '?by=hand' : ''), { headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
         if (d.status === 'ready' && d.groq_analysis) { show(d.groq_analysis); }
         else if (d.status === 'pending' && tries < 16) {
           if (tries === 4) { words.textContent = 'Many people are reading right now. Your summary is in the queue.'; }
           setTimeout(load, (tries < 4 ? Math.min(30, d.retry_after || 5) : 15) * 1000);
         } else if (d.status === 'pending') { stop('The summary is taking longer than usual. Try again in a few minutes, or read the original now.'); }
+        else if (d.hand) { B.alive(load); }
+        else if (d.closed) { stop(story.dataset.source + ' does not let our AI read its stories. ' + ($('#blurb') ? 'Its own words are below, and the full story is one tap away.' : 'The full story is one tap away.')); }
         else { stop('There is no summary for this one. The original has the full story, one tap away.'); }
       }).catch(function () { stop('The summary could not be loaded. Check your connection and refresh the page.'); });
     }
-    load();
+    /* On a computer, robots open dozens of stories at once and leave within seconds. A person moves the mouse at once. */
+    var begun = false, begin = function () { if (!begun) { begun = true; load(); } };
+    if (matchMedia('(pointer: coarse)').matches) { begin(); } else { B.alive(begin); setTimeout(begin, 6000); }
   })();
 
   /* --- Listen --- */

@@ -19,6 +19,25 @@
     return svg;
   };
 
+  /* --- A sign of life: the first touch, key or movement of the mouse. Programs that open pages and
+     leave give none, so nothing is counted, written by the AI or paid for because of them. --- */
+  var SIGNS = ['pointerdown', 'pointermove', 'touchstart', 'wheel', 'keydown'], living = false, waiting = [], spot = null;
+  try { living = sessionStorage.getItem('brieflyai:alive') === '1'; } catch (e) { /* storage is off */ }
+  function wake(e) {
+    if (living || !e.isTrusted) { return; }
+    if (e.type === 'pointermove') { /* the browser sends one by itself when a page settles, even without a mouse: only a change of place counts */
+      var now = e.screenX + ',' + e.screenY, moved = spot !== null && spot !== now;
+      spot = now; if (!moved) { return; }
+    }
+    living = true;
+    try { sessionStorage.setItem('brieflyai:alive', '1'); } catch (x) { /* storage is off */ }
+    SIGNS.forEach(function (n) { removeEventListener(n, wake, true); });
+    waiting.splice(0).forEach(function (f) { f(); });
+  }
+  if (!living) { SIGNS.forEach(function (n) { addEventListener(n, wake, { capture: true, passive: true }); }); }
+  B.isAlive = function () { return living; };
+  B.alive = function (f) { if (living) { f(); } else { waiting.push(f); } };
+
   /* --- Talking to the server --- */
   B.post = function (url, body) {
     var token = $('meta[name="csrf-token"]');
@@ -426,7 +445,7 @@
   /* --- One more reader of this page: a number, nothing about who --- */
   if (doc.body.dataset.place && navigator.sendBeacon) {
     var look, countReader = function () { clearTimeout(look); if (!doc.hidden) { look = setTimeout(function () { doc.removeEventListener('visibilitychange', countReader); navigator.sendBeacon('/api/seen/page/' + doc.body.dataset.place); }, 4000); } };
-    doc.addEventListener('visibilitychange', countReader); countReader();
+    B.alive(function () { doc.addEventListener('visibilitychange', countReader); countReader(); });
   }
 
   /* --- Copy a code or an ID --- */

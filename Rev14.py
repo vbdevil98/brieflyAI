@@ -2081,6 +2081,7 @@ READ_PLACES = {'news': 'News', 'story': 'Stories', 'brief': 'Brief', 'school': '
 class _Readers:
     def __init__(self):
         self.lock, self.new, self.days, self.flushed_at, self.told_at = threading.Lock(), defaultdict(int), {}, 0.0, 0.0
+        self.asked_told_at = 0.0
 
     def add(self, place):
         with self.lock:
@@ -2110,6 +2111,10 @@ class _Readers:
             self.told_at = time.time()
             today = self.days.get(datetime.now(INDIAN_TIMEZONE).date().isoformat(), {})
             app.logger.info('Read by people today: ' + ', '.join(f'{label} {today[p]}' for p, label in READ_PLACES.items() if today.get(p)))
+        if ASKED and time.time() - self.asked_told_at > 1800:
+            self.asked_told_at = time.time()
+            app.logger.info(f"New summaries asked for since the start: {ASKED['people']} by people, {ASKED['nobody']} before anybody touched "
+                            f"the page, {ASKED['robots']} by robots. ScraperAPI pages today: {budget_used('scraper') // SCRAPER_PAGE_COST}.")
 
     def report(self, days=14):
         self.flush()
@@ -2140,7 +2145,12 @@ def get_article_content_json(article_hash_id):
     The AI summary for a story: "ready", "pending" (being written; ask again after
     retry_after seconds) or "unavailable". Each story is summarised once, ever, however
     many readers open it at the same time.
+
+    The page adds ?by=hand once its visitor has touched, scrolled or moved anything. Before that a
+    story is only read the free way, on what the AI has to spare: of 175 requests in two days in
+    December 171 came from robots that open a page and leave, and they used up the free limits.
     """
+    by_hand = request.args.get('by') == 'hand' and not is_crawler()
     article = find_article(article_hash_id)
     if not article or not article.get('url'):
         return jsonify({"status": "unavailable", "groq_analysis": None, "error": "Story not found."}), 404
@@ -2149,21 +2159,29 @@ def get_article_content_json(article_hash_id):
     found = cached_analysis(article_hash_id)
     if found:
         return jsonify({"status": "ready", "groq_analysis": _with_key_fact(found), "error": None})
-    if not groq_client:
+    ASKED[('people' if by_hand else 'robots' if is_crawler() else 'nobody')] += 1
+    if not groq_client or is_crawler():
         return jsonify({"status": "unavailable", "groq_analysis": None, "error": None})
     analysis, status = None, 'busy'
     if _inline_slots.acquire(blocking=False):  # a few summaries at a time on the request path
         try:
-            analysis, status = summarize_article(article, background=False, wait=False)
+            analysis, status = summarize_article(article, background=not by_hand, wait=False, asked_for=by_hand)
         finally:
             _inline_slots.release()
     if status == 'ready':
         forget_page(url_for('article_detail', article_hash_id=article_hash_id))
         return jsonify({"status": "ready", "groq_analysis": _with_key_fact(analysis), "error": None})
     if status == 'busy':
-        queue_summary(article_hash_id)
+        if by_hand:
+            queue_summary(article_hash_id)
         return jsonify({"status": "pending", "retry_after": 5, "groq_analysis": None, "error": None})
-    return jsonify({"status": "unavailable", "groq_analysis": None, "error": None})
+    # "hand": a newsroom that turns robots away. There is one more way to read it, kept for a person.
+    closed = turns_robots_away(article)
+    return jsonify({"status": "unavailable", "groq_analysis": None, "error": None, "closed": closed,
+                    "hand": closed and not by_hand and SCRAPER.could_pay()})
+
+
+ASKED = defaultdict(int)  # who asked for summaries that did not exist yet, for the log
 
 
 # In Rev14.py, replace the entire add_comment function with this definitive version.
@@ -3725,9 +3743,18 @@ _CRAWLER_RE = re.compile(r'(?<!cu)bot\b|bot/|crawl|spider|slurp|scrap|preview|ex
                          r'go-http|headless|lighthouse|monitor|uptime|pingdom|feedfetcher|mediapartners|whatsapp', re.I)
 
 
+def _in_disguise(agent):
+    """Programs that drive a real browser under a false name. The browser's own notes (Sec-CH-UA) still say what it is:
+    another version than the name claims, another system, or "HeadlessChrome"."""
+    note, system = request.headers.get('Sec-CH-UA', ''), request.headers.get('Sec-CH-UA-Platform', '').strip('"')
+    claims, version = re.search(r'Chrome/(\d+)', agent), re.search(r'"(?:Chromium|Google Chrome)";v="(\d+)', note)
+    return ('Headless' in note or bool(claims and version and claims.group(1) != version.group(1))
+            or bool('Windows NT' in agent and system and system != 'Windows'))
+
+
 def is_crawler():
     agent = request.headers.get('User-Agent', '')
-    return not agent or bool(_CRAWLER_RE.search(agent))
+    return not agent or bool(_CRAWLER_RE.search(agent)) or _in_disguise(agent)
 
 
 # Programs that try every site for forgotten passwords and WordPress holes. The full "page not found"
@@ -3879,7 +3906,7 @@ def setup_checks():
         (bool(os.environ.get('FLASK_SECRET_KEY')), 'FLASK_SECRET_KEY is set',
          'Signs readers in. Without it a replacement is made from the database password.'),
         (bool(GROQ_KEYS), 'GROQ_API_KEY is set', 'Writes the summaries.'),
-        (bool(SCRAPER_API_KEY), 'SCRAPER_API_KEY is set', 'Reads stories from sites that block direct access.'),
+        (bool(SCRAPER_API_KEY), 'SCRAPER_API_KEY is set', 'Optional. Reads about two stories a day from newspapers that turn robots away.'),
         (bool(GOOGLE_CLIENT_ID), 'GOOGLE_CLIENT_ID is set', 'Optional. Shows the Sign in with Google button.'),
         (IS_PRODUCTION or not on_render, 'Secure cookies are on', 'Sign in cookies only travel over https.'),
     ]
@@ -4382,7 +4409,7 @@ def _followed_sources():
 
 
 # These answer "403 Forbidden" to automated readers, so their stories can only be summarised
-# through ScraperAPI, which allows about 25 a day. That is saved for stories a reader opens.
+# through ScraperAPI, which allows about two a day. That is saved for stories a reader opens.
 HARD_TO_READ = {'NDTV', 'Times of India'}
 
 
@@ -5126,7 +5153,6 @@ def search_stored_articles(query_str, limit=90):
 # so the limits also hold while the database is away.
 _budget_lock = threading.Lock()
 _budget_here = {}
-SCRAPER_DAILY_BUDGET = int(os.environ.get('SCRAPER_DAILY_BUDGET', '25'))      # free plan: 1,000/month
 PREGEN_DAILY_BUDGET = int(os.environ.get('PREGEN_DAILY_BUDGET', '150'))       # summaries made ahead of time
 # How much of that budget may be used by each hour after it resets (midnight UTC, 5:30 am in India):
 # a push before breakfast, then a steady supply until late evening. Without this the whole day's
@@ -5157,16 +5183,16 @@ def budget_used(name):
                 if usage.get('date') == _today_key()), default=0)
 
 
-def budget_take(name, limit):
+def budget_take(name, limit, amount=1):
     """Count one use of a paid service; False (and no call) once today's budget is spent."""
     if not has_app_context():
         with app.app_context():
-            return budget_take(name, limit)
+            return budget_take(name, limit, amount)
     with _budget_lock:
         used = budget_used(name)
-        if used >= limit:
+        if used + amount > limit:
             return False
-        _budget_here[name] = {'date': _today_key(), 'count': used + 1}
+        _budget_here[name] = {'date': _today_key(), 'count': used + amount}
         try:
             _meta_set(f'budget_{name}', _budget_here[name])
         except Exception:
@@ -5174,11 +5200,87 @@ def budget_take(name, limit):
         return True
 
 
+# --- ScraperAPI: a small reserve ---------------------------------------------------------------------
+# Only newsrooms that turn robots away (HARD_TO_READ) need it, and there one page costs 10 of the free
+# plan's 1,000 credits a month. The site used to count pages, 25 a day, and any robot that opened a story
+# could spend them: up to 250 credits a day. Now it counts credits, asks ScraperAPI itself how many are gone
+# (so neither a restart nor another program with the same key can make it forget), and stops at 60 percent.
+# ScraperAPI's warnings start at 70. If it does not answer, nothing is spent.
+SCRAPER_DAY_CREDITS = int(os.environ.get('SCRAPER_DAY_CREDITS', '20'))
+SCRAPER_MONTH_SHARE = float(os.environ.get('SCRAPER_MONTH_SHARE', '0.6'))
+SCRAPER_PAGE_COST = 10
+
+
+class _ScraperPurse:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.used = self.limit = None          # credits this month, as ScraperAPI counts them
+        self.here = 0                          # spent here since it was last asked
+        self.asked_at = self.known_at = self.closed_until = 0.0
+        self.looks = 0
+
+    @property
+    def cap(self):
+        return int((self.limit or 0) * SCRAPER_MONTH_SHARE)
+
+    def ask(self, max_age=600):
+        """How many credits are gone? The address of this question holds the key, so an error is only named, never quoted."""
+        if not SCRAPER_API_KEY or time.time() - self.asked_at < max_age:
+            return
+        self.asked_at = time.time()
+        try:
+            resp = requests.get('https://api.scraperapi.com/account', params={'api_key': SCRAPER_API_KEY}, timeout=8)
+            facts = resp.json()
+            used, limit = int(facts['requestCount']), int(facts['requestLimit'])
+        except Exception as e:
+            app.logger.warning(f"ScraperAPI does not say how many credits are left ({type(e).__name__}). Nothing is spent until it does.")
+            return
+        with self.lock:
+            self.used, self.limit, self.here, self.known_at, self.looks = used, limit, 0, time.time(), self.looks + 1
+        app.logger.info(f"ScraperAPI: {used:,} of {limit:,} credits used this month. The site stops at {self.cap:,}"
+                        + ("; paused until the month starts again." if not self.open() else "."))
+        if self.looks == 1:  # what else it says: numbers and dates only
+            app.logger.info('ScraperAPI account: ' + ', '.join(f'{k} {v}' for k, v in facts.items() if isinstance(v, (int, float))
+                                                               or re.match(r'\d{4}-\d\d-\d\d', str(v))))
+
+    def look_around(self):
+        """From the background: at the start, two minutes later (which shows whether asking itself costs anything), then four times a day."""
+        self.ask(max_age=120 if self.looks < 2 else 6 * 3600)
+
+    def open(self, fresh=13 * 3600):
+        """Is there money for one more page this month, by a count that is not older than this?"""
+        return (bool(SCRAPER_API_KEY) and self.used is not None and time.time() - self.known_at < fresh
+                and time.time() > self.closed_until and self.used + self.here + SCRAPER_PAGE_COST <= self.cap)
+
+    def take(self):
+        """Set the price of one page aside, or say no."""
+        self.ask()
+        with self.lock:
+            if not self.open(fresh=3600) or not budget_take('scraper', SCRAPER_DAY_CREDITS, SCRAPER_PAGE_COST):
+                return False
+            self.here += SCRAPER_PAGE_COST
+            return True
+
+    def could_pay(self):
+        """For a page that still waits for its reader: is it worth asking again when somebody is there?"""
+        return self.open() and budget_used('scraper') + SCRAPER_PAGE_COST <= SCRAPER_DAY_CREDITS
+
+    def close(self, hours=6):
+        self.closed_until = time.time() + hours * 3600
+
+    def report(self):
+        return {'used': None if self.used is None else self.used + self.here, 'limit': self.limit, 'cap': self.cap,
+                'today': budget_used('scraper'), 'day': SCRAPER_DAY_CREDITS, 'open': self.open(), 'on': bool(SCRAPER_API_KEY)}
+
+
+SCRAPER = _ScraperPurse()
+
+
 def api_usage_report():
     """Today's use of each paid service against its daily budget (admin page and /healthz)."""
     return {
         'date': _today_key(),
-        'scraperapi': {'used': budget_used('scraper'), 'budget': SCRAPER_DAILY_BUDGET, 'free_plan': '1,000 a month'},
+        'scraperapi': SCRAPER.report(),
         'summaries_made_ahead': {'used': budget_used('pregen'), 'budget': PREGEN_DAILY_BUDGET},
         'groq': GROQ_LANES.report(),
     }
@@ -5249,31 +5351,40 @@ class _GroqLanes:
             db.session.rollback()
             app.logger.warning(f"Could not save AI usage: {e}")
 
+    def _fits(self, lane, est_tokens, background, now):
+        if lane in self.dead or self.cooldown.get(lane, 0) > now:
+            return False
+        window = self.minute[lane]
+        while window and now - window[0][0] > 60:
+            window.popleft()
+        if len(window) >= GROQ_LIMITS['rpm'] or sum(t for _, t in window) + est_tokens > GROQ_LIMITS['tpm']:
+            return False
+        day = self.day.get(lane)
+        if not day or day.get('date') != _today_key():
+            day = self.day[lane] = {'date': _today_key(), 'requests': 0, 'tokens': 0}
+        share = BACKGROUND_SHARE if background else 1.0
+        caps = GROQ_MODEL_DAILY.get(lane[1], {})
+        rpd, tpd = caps.get('rpd', GROQ_LIMITS['rpd']), caps.get('tpd', GROQ_LIMITS['tpd'])
+        return day['requests'] + 1 <= rpd * share and day['tokens'] + est_tokens <= tpd * share
+
     def reserve(self, est_tokens, background, only=None):
         with self.lock:
             self._load()
             now = time.time()
             for lane in self.lanes(only):
-                if lane in self.dead or self.cooldown.get(lane, 0) > now:
-                    continue
-                window = self.minute[lane]
-                while window and now - window[0][0] > 60:
-                    window.popleft()
-                if len(window) >= GROQ_LIMITS['rpm'] or sum(t for _, t in window) + est_tokens > GROQ_LIMITS['tpm']:
-                    continue
-                day = self.day.get(lane)
-                if not day or day.get('date') != _today_key():
-                    day = self.day[lane] = {'date': _today_key(), 'requests': 0, 'tokens': 0}
-                share = BACKGROUND_SHARE if background else 1.0
-                caps = GROQ_MODEL_DAILY.get(lane[1], {})
-                rpd, tpd = caps.get('rpd', GROQ_LIMITS['rpd']), caps.get('tpd', GROQ_LIMITS['tpd'])
-                if day['requests'] + 1 > rpd * share or day['tokens'] + est_tokens > tpd * share:
-                    continue
-                window.append((now, est_tokens))
-                day['requests'] += 1
-                day['tokens'] += est_tokens
-                return lane
+                if self._fits(lane, est_tokens, background, now):
+                    self.minute[lane].append((now, est_tokens))
+                    self.day[lane]['requests'] += 1
+                    self.day[lane]['tokens'] += est_tokens
+                    return lane
             return None
+
+    def has_room(self, est_tokens, background, only=None):
+        """Would a model take this now? Asked before a page is fetched, so that no page is fetched for nothing."""
+        with self.lock:
+            self._load()
+            now = time.time()
+            return any(self._fits(lane, est_tokens, background, now) for lane in self.lanes(only))
 
     def settle(self, lane, est_tokens, actual_tokens):
         with self.lock:
@@ -5478,9 +5589,36 @@ def clear_broken_summaries():
     return len(broken)
 
 
-def get_article_text(article, allow_paid=True):
-    """(text, how) for summarising. Direct fetch is free; ScraperAPI is used within budget."""
-    url, title = article.get('url') or '', article.get('title') or ''
+_paid_texts = BoundedCache(max_entries=40, ttl_seconds=24 * 3600)      # kept until the AI has read them
+_paid_for = BoundedCache(max_entries=3000, ttl_seconds=30 * 24 * 3600)  # no story is paid for twice
+
+
+def _text_through_scraper(url, title):
+    """One page through ScraperAPI, or ''. Its address holds the key: errors are named, never quoted."""
+    try:
+        resp = requests.get('https://api.scraperapi.com', timeout=int(os.environ.get('SCRAPER_TIMEOUT_SECONDS', '25')),
+                            params={'api_key': SCRAPER_API_KEY, 'url': url, 'max_cost': SCRAPER_PAGE_COST})
+    except Exception as e:
+        app.logger.info(f"ScraperAPI did not deliver {url[:80]} ({type(e).__name__}).")
+        return ''
+    if resp.status_code != 200:
+        app.logger.info(f"ScraperAPI did not deliver {url[:80]} (answer {resp.status_code}).")
+        if resp.status_code in (401, 403, 429):  # no credits, too expensive or too often: leave it alone for a while
+            SCRAPER.close()
+        return ''
+    text = _story_text(url, resp.text, title)
+    app.logger.info(f"ScraperAPI delivered {url[:80]} for {resp.headers.get('sa-credit-cost', 'an unknown number of')} credits, "
+                    f"{len(text)} letters of the story.")
+    return text
+
+
+def get_article_text(article, allow_paid=False):
+    """(text, how) for summarising. Reading a newsroom's own page is free. ScraperAPI is only for those that turn
+    robots away, only for a story somebody is waiting for, and only once for each story."""
+    url, title, hash_id = article.get('url') or '', article.get('title') or '', article.get('id')
+    kept = _paid_texts.get(hash_id)
+    if kept:
+        return kept, 'scraper'
     if url and _is_public_http_url(url):
         try:
             with requests.get(url, timeout=8, headers=_BROWSER_HEADERS, stream=True) as resp:
@@ -5493,17 +5631,17 @@ def get_article_text(article, allow_paid=True):
                     return text, 'direct'
         except Exception as e:
             app.logger.info(f"Direct fetch failed for {url[:80]}: {e}")
-    if url and allow_paid and SCRAPER_API_KEY and budget_take('scraper', SCRAPER_DAILY_BUDGET):
-        try:
-            resp = requests.get('https://api.scraperapi.com', params={'api_key': SCRAPER_API_KEY, 'url': url},
-                                timeout=int(os.environ.get('SCRAPER_TIMEOUT_SECONDS', '25')))
-            resp.raise_for_status()
-            text = _story_text(url, resp.text, title)
-            if text:
-                return text, 'scraper'
-        except Exception as e:
-            app.logger.info(f"ScraperAPI fetch failed for {url[:80]}: {e}")
+    if url and allow_paid and turns_robots_away(article) and not _paid_for.get(hash_id) and SCRAPER.take():
+        _paid_for.set(hash_id, True)
+        text = _text_through_scraper(url, title)
+        if text:
+            _paid_texts.set(hash_id, text)
+            return text, 'scraper'
     return None, None
+
+
+def turns_robots_away(article):
+    return (article.get('source') or {}).get('name') in HARD_TO_READ
 
 
 # --- Summaries ------------------------------------------------------------------------
@@ -5519,6 +5657,7 @@ _summary_locks = BoundedCache(max_entries=2000, ttl_seconds=3600)
 _summary_locks_guard = threading.Lock()
 _summary_retry_after = BoundedCache(max_entries=5000, ttl_seconds=12 * 3600)
 _summary_queue = OrderedDict()
+SUMMARY_WAIT_SECONDS = 600
 _summary_queue_lock = threading.Lock()
 _inline_slots = threading.BoundedSemaphore(int(os.environ.get('INLINE_SUMMARY_SLOTS', '2')))
 
@@ -5533,6 +5672,7 @@ def _lock_for(article_hash_id):
 
 
 def queue_summary(article_hash_id):
+    """For a story somebody is waiting for: the background worker takes it before anything else."""
     with _summary_queue_lock:
         _summary_queue.pop(article_hash_id, None)
         _summary_queue[article_hash_id] = time.time()
@@ -5590,6 +5730,12 @@ def summarize_article(article, background=False, wait=True, asked_for=True):
         retry_at = _summary_retry_after.get(note)
         if retry_at and retry_at > time.time():
             return None, 'unavailable'
+        if not GROQ_LANES.has_room((len(SUMMARY_SYSTEM_PROMPT) + SUMMARY_INPUT_CHARS) // 4 + 500, background):
+            # The page used to be fetched first. With the AI at its daily limit it was thrown away and fetched
+            # again every few seconds, and for some newsrooms each time was paid for.
+            if asked_for:
+                queue_summary(hash_id)
+            return None, 'busy'
         text, how = get_article_text(article, allow_paid=asked_for)
         if not text:
             _summary_retry_after.set(note, time.time() + 6 * 3600)
@@ -5599,7 +5745,8 @@ def summarize_article(article, background=False, wait=True, asked_for=True):
                                   f"Article Title: {article.get('title', '')}\n\nArticle Text:\n{text[:SUMMARY_INPUT_CHARS]}",
                                   background=background)
         except AINoCapacity:
-            queue_summary(hash_id)
+            if asked_for:
+                queue_summary(hash_id)
             return None, 'busy'
         except Exception as e:
             app.logger.warning(f"Summary failed for {hash_id}: {e}")
@@ -5625,6 +5772,8 @@ def summarize_article(article, background=False, wait=True, asked_for=True):
 
 def _summary_candidates():
     with _summary_queue_lock:
+        for hash_id in [h for h, asked_at in _summary_queue.items() if time.time() - asked_at > SUMMARY_WAIT_SECONDS]:
+            del _summary_queue[hash_id]  # whoever asked has stopped waiting
         requested = list(_summary_queue.keys())
     candidates, seen = [], set()
     for hash_id in requested:
@@ -5672,7 +5821,7 @@ def summarize_backlog(max_items=1):
             continue
         if not requested and ahead_of_plan:
             continue
-        analysis, status = summarize_article(art, background=True, wait=True, asked_for=requested)
+        analysis, status = summarize_article(art, background=not requested, wait=True, asked_for=requested)
         if status == 'busy':
             break  # models are full; try again next tick
         with _summary_queue_lock:
@@ -5705,6 +5854,8 @@ def refresh_synthesis(force=False):
     if not stories or not GROQ_KEYS:
         return False
     content = "".join(f"Title: {a.get('title', '')}\nDescription: {(a.get('description') or '')[:300]}\n\n" for a in stories[:16])
+    if not GROQ_LANES.has_room((len(SYNTHESIS_SYSTEM_PROMPT) + len(content)) // 4 + 500, True):
+        return False  # tried again at the next tick; the previous text stays until then
     try:
         data = call_groq_json(SYNTHESIS_SYSTEM_PROMPT, f"Here is the collection of today's news articles:\n\n{content}",
                               background=True)
@@ -5806,6 +5957,7 @@ def _worker_loop():
                     _archive['done'] = True
                     load_archive()
                 attach_summaries(latest_articles())  # so that pages find them in memory
+                SCRAPER.look_around()
                 if _hold_worker_lease():
                     if not database_is_away():
                         store_waiting_summaries()
