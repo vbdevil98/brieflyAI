@@ -4738,7 +4738,7 @@ _DAY_RE, _STORY_ID_RE = re.compile(r'20\d\d-\d\d-\d\d'), re.compile(r'[0-9a-f]{3
 @rate_limit(20, 600, scope='finished')
 def finished_stories():
     """For the job: what was finished since a moment (?since=2026-12-26T20:47:00, at most ten days back)."""
-    if database_is_away():
+    if _archive['loading'] or database_is_away():  # a new machine that is still filling up would say "nothing"
         return jsonify({'error': 'Ask again in a minute.'}), 503, {'Retry-After': '60'}
     since = earliest = _naive_utc(_utcnow() - timedelta(days=BACKUP_DAYS))
     try:

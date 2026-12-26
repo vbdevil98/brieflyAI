@@ -57,8 +57,8 @@ def open_branch(folder):
         raise RuntimeError('GitHub did not answer.')
 
 
-def ask(since):
-    """The stories finished since this moment, from the site itself."""
+def ask(since, first_time):
+    """The stories finished since this moment, from the site itself. The first time there must be some."""
     until, wait = time.time() + PATIENCE, 10
     while True:
         try:
@@ -69,7 +69,7 @@ def ask(since):
                 if answer.headers.get('Content-Encoding') == 'gzip':
                     body = gzip.decompress(body)
             answer = json.loads(body)
-            if isinstance(answer.get('stories'), list):
+            if isinstance(answer.get('stories'), list) and (answer['stories'] or not first_time):
                 return answer
             problem = 'an answer without stories'
         except (OSError, ValueError, AttributeError) as e:  # not there, too slow, or not what was asked for
@@ -132,7 +132,7 @@ def save():
             now = datetime.now(timezone.utc)
             since = (datetime.fromisoformat(last) - timedelta(days=1)).isoformat() if last else (now - timedelta(days=10)).isoformat()[:19]
             try:
-                answer = ask(since)
+                answer = ask(since, first_time=not last)
             except ConnectionError as e:
                 late = bool(last) and (now.date() - datetime.fromisoformat(last).date()).days > ALARM_DAYS
                 print(f'::{"error" if late else "warning"}::Nothing saved this time: the site did not answer ({e}). Last saved day: {last or "none"}.')
