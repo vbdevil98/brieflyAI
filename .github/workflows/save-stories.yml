@@ -1,0 +1,37 @@
+name: Save the finished stories
+
+# Every night, and whenever an update is published, the stories that were finished on brieflyai.in are
+# copied into the branch "nightly-stories" of this project. The site adds them again when it starts on a
+# new machine, so no update and no restart loses them. The branch is not main: saving never restarts the site.
+on:
+  schedule:
+    - cron: '47 20 * * *'   # 2:17 at night in India
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write           # to write the branch
+  actions: write            # to keep this job switched on, see the last step
+
+concurrency:
+  group: save-stories       # one after the other
+
+jobs:
+  save:
+    if: github.repository == 'vbdevil98/brieflyIAI-test'   # the project behind brieflyai.in
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Save what is new
+        run: |
+          export REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git clone -q --depth 1 --branch main "$REMOTE" code
+          python3 code/tools/save_stories.py
+
+      # GitHub switches off scheduled jobs in projects that are quiet for 60 days. This sets the clock back.
+      - name: Stay switched on
+        if: always()
+        run: gh api --silent --method PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/save-stories.yml/enable" || true

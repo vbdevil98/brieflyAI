@@ -4662,6 +4662,39 @@ ARCHIVE_IS_NEWS_UNTIL = '2026-12-24'  # search engines have been told about the 
 _archive = {'loading': os.path.exists(ARCHIVE_FILE), 'started': False, 'done': False, 'added': 0}
 
 
+def _add_finished(stories):
+    """
+    Finished stories in the packed form ([id, headline, description, address, photo, newsroom, topic, published,
+    summary, points, written]) are added where they are missing; what is there already stays as it is.
+    Returns (new stories, new summaries).
+    """
+    added = summaries = 0
+    oldest = _naive_utc(_utcnow() - timedelta(days=FINISHED_RETENTION_DAYS)).isoformat()
+    for start in range(0, len(stories), 250):
+        part = {s[0]: s for s in stories[start:start + 250] if s[7] > oldest}
+        have = {r[0] for r in db.session.query(StoredArticle.article_hash_id)
+                .filter(StoredArticle.article_hash_id.in_(list(part))).all()}
+        told = {r[0] for r in db.session.query(ArticleAnalysis.article_hash_id)
+                .filter(ArticleAnalysis.article_hash_id.in_(list(part))).all()}
+        new = [dict(article_hash_id=i, title=title, description=about, url=url, image_url=photo or None, source_name=source,
+                    topic=topic or None, published_at=datetime.fromisoformat(at), created_at=datetime.fromisoformat(made))
+               for i, title, about, url, photo, source, topic, at, _s, _t, made in part.values() if i not in have]
+        written = [dict(article_hash_id=i, groq_summary=summary, groq_takeaways=json.dumps(points, ensure_ascii=False),
+                        created_at=datetime.fromisoformat(made).replace(tzinfo=timezone.utc))
+                   for i, _a, _b, _c, _d, _e, _f, _g, summary, points, made in part.values() if i not in told]
+        if new:
+            db.session.execute(db.insert(StoredArticle), new)
+        if written:
+            db.session.execute(db.insert(ArticleAnalysis), written)
+        db.session.commit()
+        added, summaries = added + len(new), summaries + len(written)
+        time.sleep(0.05)  # let readers in between
+    if added or summaries:
+        for cache in (_no_summary_saved, _DAYS_CACHE, _BRIEF_CACHE, _SCHOOL_CACHE, _PAGE_CACHE):  # they may remember the time before
+            cache.discard_where(lambda key: True)
+    return added, summaries
+
+
 def load_archive():
     """Put the packed stories in the database, once for every version of the file. Never raises."""
     import gzip
@@ -4671,34 +4704,14 @@ def load_archive():
         version = hashlib.md5(packed).hexdigest()
         if (_meta_get('archive') or {}).get('version') == version:
             return 0
-        stories, added = json.loads(gzip.decompress(packed)), 0
+        stories = json.loads(gzip.decompress(packed))
         del packed
-        oldest = _naive_utc(_utcnow() - timedelta(days=FINISHED_RETENTION_DAYS)).isoformat()
-        for start in range(0, len(stories), 250):
-            part = {s[0]: s for s in stories[start:start + 250] if s[7] > oldest}
-            have = {r[0] for r in db.session.query(StoredArticle.article_hash_id)
-                    .filter(StoredArticle.article_hash_id.in_(list(part))).all()}
-            told = {r[0] for r in db.session.query(ArticleAnalysis.article_hash_id)
-                    .filter(ArticleAnalysis.article_hash_id.in_(list(part))).all()}
-            new = [dict(article_hash_id=i, title=title, description=about, url=url, image_url=photo or None, source_name=source,
-                        topic=topic or None, published_at=datetime.fromisoformat(at), created_at=datetime.fromisoformat(made))
-                   for i, title, about, url, photo, source, topic, at, _s, _t, made in part.values() if i not in have]
-            written = [dict(article_hash_id=i, groq_summary=summary, groq_takeaways=json.dumps(points, ensure_ascii=False),
-                            created_at=datetime.fromisoformat(made).replace(tzinfo=timezone.utc))
-                       for i, _a, _b, _c, _d, _e, _f, _g, summary, points, made in part.values() if i not in told]
-            if new:
-                db.session.execute(db.insert(StoredArticle), new)
-            if written:
-                db.session.execute(db.insert(ArticleAnalysis), written)
-            db.session.commit()
-            added += len(new)
-            time.sleep(0.05)  # let readers in between
+        added, _ = _add_finished(stories)
+        _archive['newest'] = max((s[10][:10] for s in stories), default='')
         _meta_set('archive', {'version': version, 'at': _utcnow().isoformat(), 'added': added})
         _archive['added'] = added
         if _utcnow().date().isoformat() <= ARCHIVE_IS_NEWS_UNTIL:
             announce_later(*(f'/article/{s[0]}' for s in stories))
-        for cache in (_no_summary_saved, _DAYS_CACHE, _BRIEF_CACHE, _SCHOOL_CACHE, _PAGE_CACHE):  # they may remember the time before
-            cache.discard_where(lambda key: True)
         app.logger.info(f"{added} finished stories added from the file that travels with the site.")
         return added
     except FileNotFoundError:
@@ -4707,6 +4720,93 @@ def load_archive():
         db.session.rollback()
         app.logger.error(f"The finished stories could not be added: {e}", exc_info=True)
         return 0
+
+
+# --- The nightly copy --------------------------------------------------------------------------
+# With every update Render gives the site a new machine with an empty disk. What was finished after
+# the packed file was made would be lost, so a job on GitHub (.github/workflows/save-stories.yml) asks
+# for it every night, and whenever an update is published, and keeps it in the branch "nightly-stories"
+# of the project: a file for each day and index.json. A new machine adds it here. Only stories and the
+# choice for the month's review are in it, nothing about readers or payments.
+BACKUP_URL = os.environ.get('BACKUP_URL', 'https://raw.githubusercontent.com/'
+                            + os.environ.get('RENDER_GIT_REPO_SLUG', 'vbdevil98/brieflyIAI-test') + '/nightly-stories').rstrip('/')
+BACKUP_DAYS = 10  # the job may ask this far back, so a week without it is caught up
+_DAY_RE, _STORY_ID_RE = re.compile(r'20\d\d-\d\d-\d\d'), re.compile(r'[0-9a-f]{32}')
+
+
+@app.route('/api/finished-stories')
+@rate_limit(20, 600, scope='finished')
+def finished_stories():
+    """For the job: what was finished since a moment (?since=2026-12-26T20:47:00, at most ten days back)."""
+    if database_is_away():
+        return jsonify({'error': 'Ask again in a minute.'}), 503, {'Retry-After': '60'}
+    since = earliest = _naive_utc(_utcnow() - timedelta(days=BACKUP_DAYS))
+    try:
+        since = max(datetime.fromisoformat(request.args.get('since', '')[:19]), earliest)
+    except ValueError:
+        pass
+    rows = (db.session.query(StoredArticle, ArticleAnalysis)
+            .join(ArticleAnalysis, ArticleAnalysis.article_hash_id == StoredArticle.article_hash_id)
+            .filter(ArticleAnalysis.created_at >= since, ArticleAnalysis.groq_summary.isnot(None))
+            .order_by(ArticleAnalysis.created_at).limit(4000).all())
+    stories = [[s.article_hash_id, s.title, (s.description or '')[:400], s.url, own_photo(s.image_url) or '', s.source_name or 'News', s.topic or '',
+                s.published_at.isoformat()[:19], a.groq_summary.strip(), json.loads(a.groq_takeaways or '[]')[:4], a.created_at.isoformat()[:19]]
+               for s, a in rows]
+    answer = jsonify({'version': (os.environ.get('RENDER_GIT_COMMIT') or 'local')[:7], 'stories': [s for s in stories if _sound_story(s)], 'picks': _month_picks()})
+    answer.headers.update({'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex'})
+    return answer
+
+
+def _sound_story(s):
+    """A finished story in the packed form that may go into the database and onto a page."""
+    try:
+        return (len(s) == 11 and bool(_STORY_ID_RE.fullmatch(s[0])) and all(isinstance(x, str) for x in s[:9]) and s[1].strip() != ''
+                and len(s[1]) <= 500 and len(s[3]) <= 1000 and bool(re.match(r'https?://', s[3])) and (s[4] == '' or s[4].startswith('http'))
+                and len(s[4]) <= 1000 and len(s[5]) <= 120 and len(s[6]) <= 32 and 20 <= len(s[8]) <= 900 and not summary_is_broken(s[8])
+                and not re.search('[\u0900-\u097f]', s[8]) and isinstance(s[9], list) and all(isinstance(t, str) for t in s[9])
+                and bool(datetime.fromisoformat(s[7]) and datetime.fromisoformat(s[10])))
+    except (TypeError, ValueError, AttributeError):
+        return False
+
+
+def _from_backup(name):
+    """One file of the nightly copy, None if it does not exist. Raises when GitHub cannot be reached."""
+    resp = requests.get(f'{BACKUP_URL}/{name}', params={'t': int(time.time() // 60)}, timeout=15)
+    if resp.status_code == 404:
+        return None
+    resp.raise_for_status()
+    return resp.json()
+
+
+def load_nightly():
+    """Add what the job has saved since the last look. Never raises; False if it has to be tried again."""
+    if not BACKUP_URL:
+        return True
+    try:
+        index, known = _from_backup('index.json'), _meta_get('nightly') or {}
+        if not index or known.get('saved_at') == index['saved_at']:
+            return True
+        # The packed file holds everything before its last day, but two weeks more cost nothing and close every gap.
+        end, overlap = (known['last'], 1) if known.get('last') else (_archive.get('newest'), 14)
+        first = (datetime.fromisoformat(end) - timedelta(days=overlap)).date().isoformat() if end else ''
+        days = [d for d in sorted(index['days']) if _DAY_RE.fullmatch(d) and d >= first]
+        summaries = 0
+        for day in days:
+            summaries += _add_finished([s for s in _from_backup(f'{day}.json') or [] if _sound_story(s)])[1]
+        subjects = {slug for slug, _, _ in MONTH_SUBJECTS}
+        picks = {d: [[i, subject] for i, subject in chosen if _STORY_ID_RE.fullmatch(i) and subject in subjects]
+                 for d, chosen in (index.get('picks') or {}).items() if _DAY_RE.fullmatch(d)}
+        merged = {**_month_picks(), **picks}
+        if merged != _month_picks():
+            _meta_set('month_picks', {d: merged[d] for d in sorted(merged)[-120:]})
+            _MONTH_CACHE.clear()
+        _meta_set('nightly', {'saved_at': index['saved_at'], 'last': days[-1] if days else first})
+        app.logger.info(f"Nightly copy of {index['saved_at']}: {summaries} finished stories added from {len(days)} days.")
+        return True
+    except Exception as e:
+        db.session.rollback()
+        app.logger.warning(f"The nightly copy could not be loaded ({type(e).__name__}: {str(e)[:140]}).")
+        return False
 
 
 @app.before_request
@@ -4725,9 +4825,16 @@ def _load_archive_in_background():
                 if DATABASE['ready']:  # otherwise the news worker does it when the database is there
                     load_archive()
                     _archive['done'] = True
+                    load_nightly()
                 db.session.remove()
         finally:
             _archive['loading'] = False
+        for minutes in (1, 5, 15):  # GitHub did not answer, or the job was still saving when this machine started
+            time.sleep(minutes * 60)
+            with app.app_context():
+                if _archive['done']:
+                    load_nightly()
+                db.session.remove()
 
     if _archive['loading']:
         threading.Thread(target=run, name='archive', daemon=True).start()
@@ -5956,6 +6063,7 @@ def _worker_loop():
                 if DATABASE['ready'] and not _archive['done'] and not _archive['loading']:
                     _archive['done'] = True
                     load_archive()
+                    load_nightly()
                 attach_summaries(latest_articles())  # so that pages find them in memory
                 SCRAPER.look_around()
                 if _hold_worker_lease():
